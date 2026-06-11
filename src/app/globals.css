@@ -1,0 +1,144 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'IBM Plex Sans Arabic', sans-serif;
+  
+  --color-gov-bg: var(--gov-bg);
+  --color-gov-card: var(--gov-card);
+  --color-gov-border: var(--gov-border);
+  --color-gov-text-primary: var(--gov-text-primary);
+  --color-gov-text-secondary: var(--gov-text-secondary);
+  
+  --color-gov-purple-light: #EAE7FA;
+  --color-gov-purple-primary: #8B7CF6;
+  
+  --color-gov-green-light: #DDF4EE;
+  --color-gov-green-primary: #31B88A;
+  
+  --color-gov-amber-light: #F8EEDB;
+  --color-gov-amber-primary: #D49A2A;
+  
+  --color-gov-coral-light: #F9E5E0;
+  --color-gov-coral-primary: #D76A4A;
+}
+
+:root {
+  --gov-bg: #F7F7F5;
+  --gov-card: #F2F1EC;
+  --gov-border: #DDD9CF;
+  --gov-text-primary: #1F1F1F;
+  --gov-text-secondary: #6B7280;
+}
+
+.dark {
+  --gov-bg: #131312;
+  --gov-card: #1C1C1A;
+  --gov-border: #32312D;
+  --gov-text-primary: #ECECE9;
+  --gov-text-secondary: #9CA3AF;
+  
+  /* Slightly darker backgrounds for primary colors in dark mode to keep contrast readable */
+  --color-gov-purple-light: #2A2542;
+  --color-gov-green-light: #162E28;
+  --color-gov-amber-light: #342917;
+  --color-gov-coral-light: #351E19;
+}
+
+body {
+  background-color: var(--gov-bg);
+  color: var(--gov-text-primary);
+  font-family: 'IBM Plex Sans Arabic', sans-serif;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  overflow-x: hidden;
+}
+
+/* Custom Scrollbar for a premium look */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--gov-border);
+  border-radius: 10px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--gov-text-secondary);
+}
+
+/* PDF Print styles */
+@media print {
+  body {
+    background: white !important;
+    color: black !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .print-card {
+    background: white !important;
+    border: 1px solid #ddd !important;
+    box-shadow: none !important;
+    page-break-inside: avoid;
+  }
+  .print-title {
+    font-size: 24px !important;
+    color: black !important;
+    text-align: center;
+    margin-bottom: 20px;
+  }
+}
+
+/* Custom premium CSS animations for government landing page */
+@keyframes float {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-6px) rotate(0.5deg); }
+}
+@keyframes float-delayed {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(6px) rotate(-0.5deg); }
+}
+@keyframes pulse-slow {
+  0%, 100% { opacity: 0.15; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(1.03); }
+}
+@keyframes scan {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes border-draw {
+  0% { border-color: var(--gov-border); }
+  50% { border-color: var(--color-gov-purple-primary); }
+  100% { border-color: var(--gov-border); }
+}
+
+.animate-float {
+  animation: float 5s ease-in-out infinite;
+}
+.animate-float-delayed {
+  animation: float-delayed 6s ease-in-out infinite;
+}
+.animate-pulse-slow {
+  animation: pulse-slow 5s ease-in-out infinite;
+}
+.animate-scan {
+  animation: scan 16s linear infinite;
+  transform-origin: 250px 250px;
+}
+.animate-fade-in-up {
+  animation: fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.animate-border-draw {
+  animation: border-draw 4s ease-in-out infinite;
+}
+
