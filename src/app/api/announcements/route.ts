@@ -1,12 +1,18 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { logActivity } from '@/lib/audit';
+import { getSession } from '@/lib/session';
 
-export async function GET(request: Request) {
+export async function GET() {
   try {
-    const { searchParams } = new URL(request.url);
-    const departmentId = searchParams.get('departmentId');
-    const role = searchParams.get('role');
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ error: 'غير مصرح' }, { status: 401 });
+    }
+    const { userId, role } = session;
+    // Département réel de l'utilisateur (pour les annonces ciblées)
+    const me = await prisma.user.findUnique({ where: { id: userId }, select: { departmentId: true } });
+    const departmentId = me?.departmentId || null;
 
     let announcements;
 
@@ -40,10 +46,16 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const session = await getSession();
+    if (!session || session.role === 'EMPLOYEE') {
+      return NextResponse.json({ error: 'لا تملك صلاحية نشر إعلان' }, { status: 403 });
+    }
     const body = await request.json();
-    const { title, content, type, authorId, departmentId, targetAudience } = body;
+    const { title, content, type, departmentId, targetAudience } = body;
+    // L'auteur = l'utilisateur du jeton
+    const authorId = session.userId;
 
-    if (!title || !content || !type || !authorId || !targetAudience) {
+    if (!title || !content || !type || !targetAudience) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 

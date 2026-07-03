@@ -1,16 +1,15 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { logActivity } from '@/lib/audit';
+import { getSession } from '@/lib/session';
 
-export async function GET(request: Request) {
+export async function GET() {
   try {
-    const { searchParams } = new URL(request.url);
-    const role = searchParams.get('role');
-    const userId = searchParams.get('userId');
-
-    if (!role || !userId) {
-      return NextResponse.json({ error: 'Role and User ID are required parameters' }, { status: 400 });
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ error: 'غير مصرح' }, { status: 401 });
     }
+    const { userId, role } = session;
 
     let tasks;
 
@@ -61,12 +60,24 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const { title, description, status, priority, assignedId, supervisorId, dueDate, requesterId } = body;
+    // L'acteur est déterminé par le jeton (pas par le corps de la requête)
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ error: 'غير مصرح' }, { status: 401 });
+    }
+    if (session.role === 'EMPLOYEE') {
+      return NextResponse.json({ error: 'لا تملك صلاحية إنشاء مهمة' }, { status: 403 });
+    }
 
-    if (!title || !dueDate || !supervisorId || !requesterId) {
+    const body = await request.json();
+    const { title, description, status, priority, assignedId, supervisorId, dueDate } = body;
+
+    if (!title || !dueDate) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
+
+    // Un superviseur ne peut créer que des tâches qu'il supervise lui-même
+    const finalSupervisorId = session.role === 'SUPERVISOR' ? session.userId : (supervisorId || session.userId);
 
     const task = await prisma.task.create({
       data: {
@@ -75,7 +86,7 @@ export async function POST(request: Request) {
         status: status || 'NOT_STARTED',
         priority: priority || 'NORMAL',
         assignedId: assignedId || null,
-        supervisorId,
+        supervisorId: finalSupervisorId,
         dueDate: new Date(dueDate),
         progress: 0,
       },
@@ -87,7 +98,7 @@ export async function POST(request: Request) {
 
     // Log this action
     await logActivity({
-      userId: requesterId,
+      userId: session.userId,
       action: `CREATE_TASK: ${title}`,
       module: 'Tasks',
       status: 'Success',

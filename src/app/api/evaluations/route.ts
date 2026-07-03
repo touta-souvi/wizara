@@ -1,16 +1,15 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { logActivity } from '@/lib/audit';
+import { getSession } from '@/lib/session';
 
-export async function GET(request: Request) {
+export async function GET() {
   try {
-    const { searchParams } = new URL(request.url);
-    const role = searchParams.get('role');
-    const userId = searchParams.get('userId');
-
-    if (!role || !userId) {
-      return NextResponse.json({ error: 'Role and User ID are required parameters' }, { status: 400 });
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ error: 'غير مصرح' }, { status: 401 });
     }
+    const { userId, role } = session;
 
     let evaluations;
 
@@ -56,10 +55,16 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const session = await getSession();
+    if (!session || session.role === 'EMPLOYEE') {
+      return NextResponse.json({ error: 'لا تملك صلاحية تقييم الموظفين' }, { status: 403 });
+    }
     const body = await request.json();
-    const { employeeId, supervisorId, punctuality, workQuality, productivity, teamwork, supervisorComments } = body;
+    const { employeeId, punctuality, workQuality, productivity, teamwork, supervisorComments } = body;
+    // L'évaluateur = l'utilisateur du jeton
+    const supervisorId = session.userId;
 
-    if (!employeeId || !supervisorId || punctuality === undefined || workQuality === undefined || productivity === undefined || teamwork === undefined) {
+    if (!employeeId || punctuality === undefined || workQuality === undefined || productivity === undefined || teamwork === undefined) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
@@ -99,10 +104,15 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ error: 'غير مصرح' }, { status: 401 });
+    }
     const body = await request.json();
-    const { evaluationId, employeeResponse, employeeId } = body;
+    const { evaluationId, employeeResponse } = body;
+    const employeeId = session.userId;
 
-    if (!evaluationId || !employeeResponse || !employeeId) {
+    if (!evaluationId || !employeeResponse) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 

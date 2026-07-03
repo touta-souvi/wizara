@@ -2,11 +2,14 @@
 
 import React, { useState } from 'react';
 import { useApp } from '@/context/AppContext';
+import { useTranslation } from '@/lib/i18n';
 import { Search, Filter, Plus, Calendar, AlertCircle, Play, CheckCircle2, FileText, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 
 export default function TaskListPage() {
-  const { tasks, currentRole, currentUser, users, refreshData } = useApp();
+  const { tasks, currentRole, currentUser, users, language, refreshData } = useApp();
+  const { t } = useTranslation();
+  const locale = language === 'ar' ? 'ar-SA' : 'fr-FR';
   
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -74,31 +77,29 @@ export default function TaskListPage() {
     }
   };
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'COMPLETED':
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-gov-green-light text-gov-green-primary">مكتملة</span>;
-      case 'DELAYED':
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-gov-coral-light text-gov-coral-primary">متأخرة</span>;
-      case 'IN_PROGRESS':
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-gov-purple-light text-gov-purple-primary">قيد التنفيذ</span>;
-      default:
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-gov-border text-gov-text-secondary">لم تبدأ</span>;
-    }
+  const statusColor: Record<string, string> = {
+    COMPLETED: 'bg-gov-green-light text-gov-green-primary',
+    DELAYED: 'bg-gov-coral-light text-gov-coral-primary',
+    IN_PROGRESS: 'bg-gov-purple-light text-gov-purple-primary',
+    NOT_STARTED: 'bg-gov-border text-gov-text-secondary',
   };
+  const getStatusBadge = (status: string) => (
+    <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${statusColor[status] || statusColor.NOT_STARTED}`}>
+      {t('status.' + status)}
+    </span>
+  );
 
-  const getPriorityBadge = (priority: string) => {
-    switch (priority) {
-      case 'URGENT':
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-gov-coral-light text-gov-coral-primary">عاجل جداً</span>;
-      case 'HIGH':
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-gov-amber-light text-gov-amber-primary">مرتفعة</span>;
-      case 'LOW':
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-gov-bg text-gov-text-secondary border border-gov-border">منخفضة</span>;
-      default:
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-gov-purple-light text-gov-purple-primary">عادية</span>;
-    }
+  const priorityColor: Record<string, string> = {
+    URGENT: 'bg-gov-coral-light text-gov-coral-primary',
+    HIGH: 'bg-gov-amber-light text-gov-amber-primary',
+    LOW: 'bg-gov-bg text-gov-text-secondary border border-gov-border',
+    NORMAL: 'bg-gov-purple-light text-gov-purple-primary',
   };
+  const getPriorityBadge = (priority: string) => (
+    <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${priorityColor[priority] || priorityColor.NORMAL}`}>
+      {t('priority.' + priority)}
+    </span>
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -106,8 +107,8 @@ export default function TaskListPage() {
       {/* Page Title & Actions */}
       <div className="flex items-center justify-between pb-4 border-b border-gov-border">
         <div>
-          <h2 className="text-xl font-bold text-gov-text-primary">جدول مهام القطاع والوظائف</h2>
-          <p className="text-xs text-gov-text-secondary mt-1">تتبع وإسناد ومراقبة نسب الإنجاز الفردية للقسم</p>
+          <h2 className="text-xl font-bold text-gov-text-primary">{t('tasks.pageTitle')}</h2>
+          <p className="text-xs text-gov-text-secondary mt-1">{t('tasks.pageSubtitle')}</p>
         </div>
 
         {currentRole !== 'EMPLOYEE' && (
@@ -116,7 +117,7 @@ export default function TaskListPage() {
             className="bg-gov-purple-primary hover:opacity-95 text-white text-xs font-bold px-4 py-2.5 rounded-xl cursor-pointer flex items-center gap-2"
           >
             <Plus size={16} />
-            <span>إنشاء وتكليف مهمة جديدة</span>
+            <span>{t('tasks.createBtn')}</span>
           </button>
         )}
       </div>
@@ -127,7 +128,7 @@ export default function TaskListPage() {
           <Search size={18} className="text-gov-text-secondary" />
           <input
             type="text"
-            placeholder="البحث في عنوان المهمة أو تفاصيلها..."
+            placeholder={t('tasks.searchPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full text-xs text-gov-text-primary outline-none"
@@ -143,11 +144,11 @@ export default function TaskListPage() {
               onChange={(e) => setStatusFilter(e.target.value)}
               className="text-xs font-semibold text-gov-text-primary outline-none"
             >
-              <option value="ALL">كل الحالات</option>
-              <option value="NOT_STARTED">لم تبدأ</option>
-              <option value="IN_PROGRESS">قيد التنفيذ</option>
-              <option value="COMPLETED">مكتملة</option>
-              <option value="DELAYED">متأخرة</option>
+              <option value="ALL">{t('tasks.allStatuses')}</option>
+              <option value="NOT_STARTED">{t('status.NOT_STARTED')}</option>
+              <option value="IN_PROGRESS">{t('status.IN_PROGRESS')}</option>
+              <option value="COMPLETED">{t('status.COMPLETED')}</option>
+              <option value="DELAYED">{t('status.DELAYED')}</option>
             </select>
           </div>
 
@@ -159,11 +160,11 @@ export default function TaskListPage() {
               onChange={(e) => setPriorityFilter(e.target.value)}
               className="text-xs font-semibold text-gov-text-primary outline-none"
             >
-              <option value="ALL">كل الأولويات</option>
-              <option value="URGENT">عاجل جداً</option>
-              <option value="HIGH">مرتفعة</option>
-              <option value="NORMAL">عادية</option>
-              <option value="LOW">منخفضة</option>
+              <option value="ALL">{t('tasks.allPriorities')}</option>
+              <option value="URGENT">{t('priority.URGENT')}</option>
+              <option value="HIGH">{t('priority.HIGH')}</option>
+              <option value="NORMAL">{t('priority.NORMAL')}</option>
+              <option value="LOW">{t('priority.LOW')}</option>
             </select>
           </div>
         </div>
@@ -174,20 +175,20 @@ export default function TaskListPage() {
         {filteredTasks.length === 0 ? (
           <div className="text-center py-16 text-xs text-gov-text-secondary flex flex-col items-center gap-3">
             <FileText size={40} className="text-gov-text-secondary/40" />
-            <span>لا توجد مهام مطابقة لمعايير البحث الحالية.</span>
+            <span>{t('tasks.noMatch')}</span>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-right border-collapse">
               <thead>
                 <tr className="border-b border-gov-border text-xs font-bold text-gov-text-secondary">
-                  <th className="pb-3 w-1/3">المهمة</th>
-                  <th className="pb-3">المكلف بها</th>
-                  <th className="pb-3">الحالة</th>
-                  <th className="pb-3">الأولوية</th>
-                  <th className="pb-3">تاريخ الاستحقاق</th>
-                  <th className="pb-3">التقدم</th>
-                  <th className="pb-3 text-center">الإجراء</th>
+                  <th className="pb-3 w-1/3">{t('tasks.colTask')}</th>
+                  <th className="pb-3">{t('tasks.colAssignee')}</th>
+                  <th className="pb-3">{t('tasks.colStatus')}</th>
+                  <th className="pb-3">{t('tasks.colPriority')}</th>
+                  <th className="pb-3">{t('tasks.colDueDate')}</th>
+                  <th className="pb-3">{t('tasks.colProgress')}</th>
+                  <th className="pb-3 text-center">{t('tasks.colAction')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gov-border">
@@ -200,17 +201,17 @@ export default function TaskListPage() {
                     <td className="py-4 text-xs font-medium text-gov-text-primary">
                       {task.assignedTo ? (
                         <div className="flex items-center gap-2">
-                          <img src={task.assignedTo.avatarUrl || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=80'} className="w-6 h-6 rounded-full object-cover" />
+                          <span className="w-6 h-6 rounded-full bg-gov-purple-light text-gov-purple-primary text-[10px] font-extrabold flex items-center justify-center flex-shrink-0">{task.assignedTo.name.charAt(0)}</span>
                           <span>{task.assignedTo.name}</span>
                         </div>
                       ) : (
-                        <span className="text-gov-text-secondary italic">غير مكلف</span>
+                        <span className="text-gov-text-secondary italic">{t('tasks.unassigned')}</span>
                       )}
                     </td>
                     <td className="py-4">{getStatusBadge(task.status)}</td>
                     <td className="py-4">{getPriorityBadge(task.priority)}</td>
                     <td className="py-4 text-xs text-gov-text-secondary font-medium">
-                      {new Date(task.dueDate).toLocaleDateString('ar-SA')}
+                      {new Date(task.dueDate).toLocaleDateString(locale)}
                     </td>
                     <td className="py-4">
                       <div className="flex items-center gap-2">
@@ -225,7 +226,7 @@ export default function TaskListPage() {
                         href={`/tasks/${task.id}`}
                         className="text-xs text-gov-purple-primary font-bold hover:underline flex items-center justify-center gap-1"
                       >
-                        <span>التفاصيل</span>
+                        <span>{t('tasks.details')}</span>
                         <ArrowRight size={14} />
                       </Link>
                     </td>
@@ -241,15 +242,15 @@ export default function TaskListPage() {
       {showCreateModal && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white dark:bg-gov-card border border-gov-border rounded-3xl p-6 w-[500px] shadow-2xl max-w-full mx-4">
-            <h3 className="font-bold text-base text-gov-text-primary mb-4 pb-2 border-b border-gov-border">تكليف بمهمة جديدة</h3>
+            <h3 className="font-bold text-base text-gov-text-primary mb-4 pb-2 border-b border-gov-border">{t('tasks.createModalTitle')}</h3>
             
             <form onSubmit={handleCreateTask} className="flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-gov-text-secondary">عنوان المهمة</label>
+                <label className="text-xs font-bold text-gov-text-secondary">{t('tasks.fieldTitle')}</label>
                 <input
                   type="text"
                   required
-                  placeholder="مثال: إعداد التقارير الإدارية السنوية..."
+                  placeholder={t('tasks.titlePlaceholder')}
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   className="bg-gov-bg border border-gov-border rounded-xl px-3 py-2 text-xs text-gov-text-primary outline-none focus:border-gov-purple-primary"
@@ -257,10 +258,10 @@ export default function TaskListPage() {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-gov-text-secondary">وصف تفصيلي</label>
+                <label className="text-xs font-bold text-gov-text-secondary">{t('tasks.fieldDesc')}</label>
                 <textarea
                   rows={3}
-                  placeholder="وصف تفصيلي للأهداف وطريقة التنفيذ المرجوة..."
+                  placeholder={t('tasks.descPlaceholder')}
                   value={newDesc}
                   onChange={(e) => setNewDesc(e.target.value)}
                   className="bg-gov-bg border border-gov-border rounded-xl px-3 py-2 text-xs text-gov-text-primary outline-none focus:border-gov-purple-primary resize-none"
@@ -269,21 +270,21 @@ export default function TaskListPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold text-gov-text-secondary">الأولوية</label>
+                  <label className="text-xs font-bold text-gov-text-secondary">{t('tasks.fieldPriority')}</label>
                   <select
                     value={newPriority}
                     onChange={(e) => setNewPriority(e.target.value)}
                     className="bg-gov-bg border border-gov-border rounded-xl px-3 py-2 text-xs text-gov-text-primary outline-none focus:border-gov-purple-primary font-semibold"
                   >
-                    <option value="NORMAL">عادية</option>
-                    <option value="LOW">منخفضة</option>
-                    <option value="HIGH">مرتفعة</option>
-                    <option value="URGENT">عاجل جداً</option>
+                    <option value="NORMAL">{t('priority.NORMAL')}</option>
+                    <option value="LOW">{t('priority.LOW')}</option>
+                    <option value="HIGH">{t('priority.HIGH')}</option>
+                    <option value="URGENT">{t('priority.URGENT')}</option>
                   </select>
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold text-gov-text-secondary">تاريخ الاستحقاق</label>
+                  <label className="text-xs font-bold text-gov-text-secondary">{t('tasks.fieldDueDate')}</label>
                   <input
                     type="date"
                     required
@@ -295,14 +296,14 @@ export default function TaskListPage() {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-gov-text-secondary">إسناد الموظف</label>
+                <label className="text-xs font-bold text-gov-text-secondary">{t('tasks.fieldAssign')}</label>
                 <select
                   required
                   value={newAssignedId}
                   onChange={(e) => setNewAssignedId(e.target.value)}
                   className="bg-gov-bg border border-gov-border rounded-xl px-3 py-2 text-xs text-gov-text-primary outline-none focus:border-gov-purple-primary font-semibold"
                 >
-                  <option value="">اختر موظف من الفريق...</option>
+                  <option value="">{t('tasks.chooseEmployee')}</option>
                   {assignableUsers.map(user => (
                     <option key={user.id} value={user.id}>{user.name} ({user.position})</option>
                   ))}
@@ -315,14 +316,14 @@ export default function TaskListPage() {
                   onClick={() => setShowCreateModal(false)}
                   className="bg-gov-bg border border-gov-border text-gov-text-primary text-xs font-bold px-4 py-2.5 rounded-xl hover:bg-gov-border/30 cursor-pointer"
                 >
-                  إلغاء
+                  {t('tasks.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
                   className="bg-gov-purple-primary text-white text-xs font-bold px-5 py-2.5 rounded-xl hover:opacity-95 disabled:opacity-50 cursor-pointer"
                 >
-                  {isSubmitting ? 'جاري الحفظ...' : 'حفظ وإسناد'}
+                  {isSubmitting ? t('tasks.saving') : t('tasks.saveAssign')}
                 </button>
               </div>
             </form>

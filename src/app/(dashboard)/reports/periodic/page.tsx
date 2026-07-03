@@ -1,12 +1,22 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
+import { useTranslation } from '@/lib/i18n';
 import { FileText, Printer, FileSpreadsheet, ArrowDown, Calendar } from 'lucide-react';
 
 export default function PeriodicReportsPage() {
-  const { tasks, leaves, users } = useApp();
+  const router = useRouter();
+  const { tasks, leaves, users, currentRole, language } = useApp();
+  const { t } = useTranslation();
+  const locale = language === 'ar' ? 'ar-SA' : 'fr-FR';
   const [reportType, setReportType] = useState<'WEEKLY' | 'MONTHLY'>('WEEKLY');
+
+  // Garde : les employés n'accèdent pas aux rapports
+  useEffect(() => {
+    if (currentRole === 'EMPLOYEE') router.push('/');
+  }, [currentRole]);
 
   // Compute report numbers
   const totalCount = tasks.length;
@@ -37,7 +47,7 @@ export default function PeriodicReportsPage() {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `تقرير_وزاري_${reportType === 'WEEKLY' ? 'أسبوعي' : 'شهري'}.csv`);
+    link.setAttribute("download", `${t('rep.fileName')}_${reportType === 'WEEKLY' ? t('rep.fileWeekly') : t('rep.fileMonthly')}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -49,8 +59,8 @@ export default function PeriodicReportsPage() {
       {/* Title & Actions */}
       <div className="flex items-center justify-between pb-4 border-b border-gov-border no-print">
         <div>
-          <h2 className="text-xl font-bold text-gov-text-primary">إصدار التقارير الدورية الرسمية</h2>
-          <p className="text-xs text-gov-text-secondary mt-1">توليد تقارير أداء الكادر والمهام بصيغ قابلة للتحميل والطباعة</p>
+          <h2 className="text-xl font-bold text-gov-text-primary">{t('rep.title')}</h2>
+          <p className="text-xs text-gov-text-secondary mt-1">{t('rep.subtitle')}</p>
         </div>
 
         <div className="flex gap-2">
@@ -59,14 +69,14 @@ export default function PeriodicReportsPage() {
             className="bg-white dark:bg-gov-card hover:bg-gov-border/30 text-gov-text-primary border border-gov-border text-xs font-bold px-4 py-2 rounded-xl cursor-pointer flex items-center gap-2"
           >
             <Printer size={16} />
-            <span>طباعة وتصدير PDF</span>
+            <span>{t('rep.printPdf')}</span>
           </button>
           <button
             onClick={exportCSV}
             className="bg-gov-green-primary hover:opacity-95 text-white text-xs font-bold px-4 py-2 rounded-xl cursor-pointer flex items-center gap-2"
           >
             <FileSpreadsheet size={16} />
-            <span>تصدير ملف Excel/CSV</span>
+            <span>{t('rep.exportCsv')}</span>
           </button>
         </div>
       </div>
@@ -75,20 +85,20 @@ export default function PeriodicReportsPage() {
       <div className="bg-gov-card border border-gov-border rounded-2xl p-4 flex items-center justify-between no-print">
         <div className="flex items-center gap-2">
           <Calendar size={16} className="text-gov-text-secondary" />
-          <span className="text-xs font-semibold text-gov-text-secondary">نوع التقرير الدوري:</span>
+          <span className="text-xs font-semibold text-gov-text-secondary">{t('rep.typeLabel')}</span>
         </div>
         <div className="flex gap-2 bg-white dark:bg-gov-card/50 border border-gov-border p-1 rounded-xl">
           <button
             onClick={() => setReportType('WEEKLY')}
             className={`text-xs font-bold px-4 py-2 rounded-lg cursor-pointer transition-all ${reportType === 'WEEKLY' ? 'bg-gov-purple-primary text-white' : 'text-gov-text-secondary hover:text-gov-text-primary'}`}
           >
-            تقرير المتابعة الأسبوعي
+            {t('rep.weekly')}
           </button>
           <button
             onClick={() => setReportType('MONTHLY')}
             className={`text-xs font-bold px-4 py-2 rounded-lg cursor-pointer transition-all ${reportType === 'MONTHLY' ? 'bg-gov-purple-primary text-white' : 'text-gov-text-secondary hover:text-gov-text-primary'}`}
           >
-            التقرير الإحصائي الشهري
+            {t('rep.monthly')}
           </button>
         </div>
       </div>
@@ -98,62 +108,60 @@ export default function PeriodicReportsPage() {
         
         {/* Report Header (Visible on print only) */}
         <div className="text-center pb-6 border-b border-gov-border flex flex-col items-center gap-2">
-          <h1 className="text-xl font-extrabold text-gov-text-primary">وزارة التخطيط والتنمية البشرية</h1>
+          <h1 className="text-xl font-extrabold text-gov-text-primary">{t('ministry.full')}</h1>
           <h2 className="text-sm font-bold text-gov-purple-primary">
-            {reportType === 'WEEKLY' ? 'تقرير المتابعة الإداري الأسبوعي للأداء' : 'التقرير الإحصائي الشهري الشامل لقطاع التخطيط'}
+            {reportType === 'WEEKLY' ? t('rep.weeklyHeader') : t('rep.monthlyHeader')}
           </h2>
           <span className="text-[10px] text-gov-text-secondary">
-            تاريخ الإصدار: {new Date().toLocaleDateString('ar-SA')} | مصدر التقرير: النظام الإلكتروني الموحد
+            {t('rep.issueDate')} {new Date().toLocaleDateString(locale)} | {t('rep.source')}
           </span>
         </div>
 
         {/* Report Stats Summary */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div className="bg-white dark:bg-gov-card/30 border border-gov-border rounded-2xl p-4 text-center print-card">
-            <div className="text-[10px] text-gov-text-secondary font-medium">مجموع التكليفات الجارية</div>
-            <div className="text-2xl font-extrabold text-gov-text-primary mt-1">{totalCount} مهمة</div>
+            <div className="text-[10px] text-gov-text-secondary font-medium">{t('rep.totalTasks')}</div>
+            <div className="text-2xl font-extrabold text-gov-text-primary mt-1">{totalCount} {t('rep.taskUnit')}</div>
           </div>
           <div className="bg-white dark:bg-gov-card/30 border border-gov-border rounded-2xl p-4 text-center print-card">
-            <div className="text-[10px] text-gov-text-secondary font-medium">المهام المكتملة بنجاح</div>
-            <div className="text-2xl font-extrabold text-gov-green-primary mt-1">{completedCount} مهمة</div>
+            <div className="text-[10px] text-gov-text-secondary font-medium">{t('rep.completedTasks')}</div>
+            <div className="text-2xl font-extrabold text-gov-green-primary mt-1">{completedCount} {t('rep.taskUnit')}</div>
           </div>
           <div className="bg-white dark:bg-gov-card/30 border border-gov-border rounded-2xl p-4 text-center print-card">
-            <div className="text-[10px] text-gov-text-secondary font-medium">مهام متأخرة الموعد</div>
-            <div className="text-2xl font-extrabold text-gov-coral-primary mt-1">{delayedCount} مهمة</div>
+            <div className="text-[10px] text-gov-text-secondary font-medium">{t('rep.delayedTasks')}</div>
+            <div className="text-2xl font-extrabold text-gov-coral-primary mt-1">{delayedCount} {t('rep.taskUnit')}</div>
           </div>
           <div className="bg-white dark:bg-gov-card/30 border border-gov-border rounded-2xl p-4 text-center print-card">
-            <div className="text-[10px] text-gov-text-secondary font-medium">طلبات إجازة بالانتظار</div>
-            <div className="text-2xl font-extrabold text-gov-purple-primary mt-1">{pendingLeavesCount} طلبات</div>
+            <div className="text-[10px] text-gov-text-secondary font-medium">{t('rep.pendingLeaves')}</div>
+            <div className="text-2xl font-extrabold text-gov-purple-primary mt-1">{pendingLeavesCount} {t('rep.leavesUnit')}</div>
           </div>
         </div>
 
         {/* Detailed Section */}
         <div>
-          <h3 className="font-bold text-xs text-gov-text-primary mb-3">تفاصيل حالة إنجاز المهام المكلف بها موظفو الإدارات:</h3>
+          <h3 className="font-bold text-xs text-gov-text-primary mb-3">{t('rep.detailTitle')}</h3>
           <div className="overflow-x-auto">
             <table className="w-full text-right border-collapse text-[10px]">
               <thead>
                 <tr className="border-b border-gov-border text-gov-text-secondary font-bold">
-                  <th className="pb-2">المهمة التكليفية</th>
-                  <th className="pb-2">الموظف المكلف</th>
-                  <th className="pb-2">حالة المهمة</th>
-                  <th className="pb-2">تاريخ الاستحقاق</th>
-                  <th className="pb-2">نسبة التقدم</th>
+                  <th className="pb-2">{t('rep.colTask')}</th>
+                  <th className="pb-2">{t('rep.colEmployee')}</th>
+                  <th className="pb-2">{t('rep.colStatus')}</th>
+                  <th className="pb-2">{t('rep.colDueDate')}</th>
+                  <th className="pb-2">{t('rep.colProgress')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gov-border">
                 {tasks.map((task) => (
                   <tr key={task.id}>
                     <td className="py-2.5 font-bold text-gov-text-primary">{task.title}</td>
-                    <td className="py-2.5 text-gov-text-primary">{task.assignedTo?.name || 'غير مسند'}</td>
+                    <td className="py-2.5 text-gov-text-primary">{task.assignedTo?.name || t('taskd.notAssigned')}</td>
                     <td className="py-2.5">
                       <span className="font-semibold">
-                        {task.status === 'COMPLETED' ? 'مكتملة' :
-                         task.status === 'DELAYED' ? 'متأخرة الموعد' :
-                         task.status === 'IN_PROGRESS' ? 'قيد التنفيذ' : 'لم تبدأ بعد'}
+                        {t('status.' + task.status)}
                       </span>
                     </td>
-                    <td className="py-2.5 text-gov-text-secondary">{new Date(task.dueDate).toLocaleDateString('ar-SA')}</td>
+                    <td className="py-2.5 text-gov-text-secondary">{new Date(task.dueDate).toLocaleDateString(locale)}</td>
                     <td className="py-2.5 text-gov-text-primary font-bold">% {task.progress}</td>
                   </tr>
                 ))}
@@ -164,8 +172,8 @@ export default function PeriodicReportsPage() {
 
         {/* Report Footer */}
         <div className="mt-8 pt-6 border-t border-gov-border flex justify-between items-center text-[10px] text-gov-text-secondary">
-          <span>جهة التحقق: الهيئة الوطنية للمعلومات الإدارية</span>
-          <span className="font-semibold">توقيع واعتماد مكتب معالي الوزير 🖋️</span>
+          <span>{t('rep.source')}</span>
+          <span className="font-semibold">{t('rep.signature')}</span>
         </div>
 
       </div>

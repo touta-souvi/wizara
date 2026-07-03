@@ -1,16 +1,16 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
+import { getSession } from '@/lib/session';
 
 export async function GET(request: Request) {
   try {
-    const { searchParams } = new URL(request.url);
-    const role = searchParams.get('role');
-    const userQuery = searchParams.get('userQuery');
-    const moduleQuery = searchParams.get('moduleQuery');
-
-    if (role !== 'MINISTER') {
+    const session = await getSession();
+    if (!session || session.role !== 'MINISTER') {
       return NextResponse.json({ error: 'Unauthorized. Only Minister role can view audit logs' }, { status: 403 });
     }
+    const { searchParams } = new URL(request.url);
+    const userQuery = searchParams.get('userQuery');
+    const moduleQuery = searchParams.get('moduleQuery');
 
     const where: any = {};
 

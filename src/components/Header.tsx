@@ -2,20 +2,21 @@
 
 import React, { useState } from 'react';
 import { useApp } from '@/context/AppContext';
-import { Bell, Shield, CheckSquare, Megaphone, FileText, AlertTriangle, Check, UserPlus } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
+import { Bell, Shield, CheckSquare, Megaphone, FileText, AlertTriangle, Check, UserPlus, Globe } from 'lucide-react';
 
 export default function Header() {
-  const { 
-    currentUser, 
-    currentRole, 
-    users, 
-    switchUser, 
-    notifications, 
-    markNotificationsAsRead 
+  const {
+    currentUser,
+    currentRole,
+    notifications,
+    markNotificationsAsRead,
+    language,
+    toggleLanguage
   } = useApp();
+  const { t } = useTranslation();
 
   const [notifOpen, setNotifOpen] = useState(false);
-  const [roleOpen, setRoleOpen] = useState(false);
 
   const unreadCount = notifications.filter(n => !n.read).length;
 
@@ -36,9 +37,9 @@ export default function Header() {
 
   const getRoleLabel = (role: string) => {
     switch (role) {
-      case 'MINISTER': return 'معالي الوزير';
-      case 'SUPERVISOR': return 'مشرف رئيسي';
-      case 'EMPLOYEE': return 'موظف';
+      case 'MINISTER': return t('role.MINISTER');
+      case 'SUPERVISOR': return t('role.SUPERVISOR');
+      case 'EMPLOYEE': return t('role.EMPLOYEE');
       default: return role;
     }
   };
@@ -57,56 +58,30 @@ export default function Header() {
       {/* Search Bar / Title */}
       <div className="flex items-center gap-4">
         <h2 className="text-lg font-bold text-gov-text-primary">
-          وزارة التخطيط والتنمية البشرية
+          {t('ministry.full')}
         </h2>
-        <span className="text-xs text-gov-text-secondary border-r border-gov-border pr-4">
-          النظام الإلكتروني الشامل
+        <span className="text-xs text-gov-text-secondary border-s border-gov-border ps-4">
+          {t('header.subtitle')}
         </span>
       </div>
 
       {/* Action Buttons */}
       <div className="flex items-center gap-4 relative">
-        
-        {/* Role Switcher Widget */}
-        <div className="relative">
-          <button
-            onClick={() => {
-              setRoleOpen(!roleOpen);
-              setNotifOpen(false);
-            }}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition-all duration-200 ${getRoleBg(currentRole)}`}
-          >
-            <UserPlus size={14} />
-            <span>محاكاة المستخدم: {currentUser?.name} ({getRoleLabel(currentRole)})</span>
-          </button>
 
-          {roleOpen && (
-            <div className="absolute left-0 mt-2 w-72 bg-white dark:bg-gov-card border border-gov-border rounded-2xl shadow-xl p-2 flex flex-col gap-1 z-50">
-              <div className="px-3 py-1.5 border-b border-gov-border mb-1 text-[10px] font-bold text-gov-text-secondary uppercase">
-                اختر حساب للمحاكاة (الدور الوظيفي)
-              </div>
-              <div className="max-h-60 overflow-y-auto flex flex-col gap-1">
-                {users.map((user) => (
-                  <button
-                    key={user.id}
-                    onClick={() => {
-                      switchUser(user.id);
-                      setRoleOpen(false);
-                    }}
-                    className={`w-full text-right p-2.5 rounded-xl hover:bg-gov-card transition-all duration-200 flex items-center justify-between ${currentUser?.id === user.id ? 'bg-gov-bg font-semibold' : ''}`}
-                  >
-                    <div>
-                      <div className="text-xs text-gov-text-primary font-bold">{user.name}</div>
-                      <div className="text-[10px] text-gov-text-secondary mt-0.5">{user.position}</div>
-                    </div>
-                    <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase ${getRoleBg(user.role)}`}>
-                      {getRoleLabel(user.role)}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+        {/* Language Switcher FR <-> AR */}
+        <button
+          onClick={toggleLanguage}
+          className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer transition-all duration-200 bg-gov-card hover:bg-gov-border/40 border border-gov-border text-gov-text-primary"
+          title={t('lang.switchTo')}
+        >
+          <Globe size={14} className="text-gov-purple-primary" />
+          <span>{language === 'ar' ? 'FR' : 'ع'}</span>
+        </button>
+
+        {/* Utilisateur connecté (lecture seule) */}
+        <div className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold ${getRoleBg(currentRole)}`}>
+          <UserPlus size={14} />
+          <span>{currentUser?.name} ({getRoleLabel(currentRole)})</span>
         </div>
 
         {/* Notification Bell */}
@@ -114,7 +89,6 @@ export default function Header() {
           <button
             onClick={() => {
               setNotifOpen(!notifOpen);
-              setRoleOpen(false);
             }}
             className="w-10 h-10 rounded-xl bg-gov-card hover:bg-gov-border/40 border border-gov-border flex items-center justify-center text-gov-text-primary relative transition-all duration-200 cursor-pointer"
           >
@@ -127,16 +101,16 @@ export default function Header() {
           </button>
 
           {notifOpen && (
-            <div className="absolute left-0 mt-2 w-96 bg-white dark:bg-gov-card border border-gov-border rounded-2xl shadow-xl p-3 flex flex-col z-50">
+            <div className="absolute end-0 mt-2 w-96 bg-white dark:bg-gov-card border border-gov-border rounded-2xl shadow-xl p-3 flex flex-col z-50">
               <div className="flex items-center justify-between pb-2 border-b border-gov-border mb-2">
-                <span className="text-xs font-bold text-gov-text-primary">التنبيهات والإشعارات</span>
+                <span className="text-xs font-bold text-gov-text-primary">{t('header.notifications')}</span>
                 {unreadCount > 0 && (
                   <button
                     onClick={markNotificationsAsRead}
                     className="text-[10px] text-gov-purple-primary font-semibold hover:underline flex items-center gap-1"
                   >
                     <Check size={12} />
-                    <span>تحديد المقروء</span>
+                    <span>{t('header.markRead')}</span>
                   </button>
                 )}
               </div>
@@ -144,7 +118,7 @@ export default function Header() {
               <div className="flex flex-col gap-2 max-h-80 overflow-y-auto">
                 {notifications.length === 0 ? (
                   <div className="text-center py-6 text-xs text-gov-text-secondary">
-                    لا توجد إشعارات جديدة حالياً.
+                    {t('header.noNotifications')}
                   </div>
                 ) : (
                   notifications.map((n) => (

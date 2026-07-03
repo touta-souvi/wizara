@@ -1,146 +1,134 @@
-datasource db {
-  provider = "sqlite"
-  url      = "file:./dev.db"
-}
-
 generator client {
   provider = "prisma-client-js"
 }
 
-model User {
-  id               String            @id @default(uuid())
-  name             String
-  username         String            @unique
-  passwordHash     String
-  role             String            // MINISTER, SUPERVISOR, EMPLOYEE
-  departmentId     String?
-  departmentName   String?           // e.g., "إدارة العمليات", "الموارد البشرية"
-  position         String?           // e.g., "أخصائي تقنية معلومات", "رئيس قسم"
-  supervisorId     String?
-  hiringDate       DateTime          @default(now())
-  avatarUrl        String?
-  
-  // Relations
-  tasksAssigned    Task[]            @relation("AssignedTasks")
-  tasksSupervised  Task[]            @relation("SupervisedTasks")
-  leaveRequests    LeaveRequest[]    @relation("EmployeeLeaves")
-  leavesSupervised LeaveRequest[]    @relation("SupervisorLeaves")
-  comments         Comment[]
-  evaluations      Evaluation[]      @relation("EmployeeEvaluations")
-  evalsSupervised  Evaluation[]      @relation("SupervisorEvaluations")
-  announcements    Announcement[]
-  auditLogs        AuditLog[]
-  attendance       Attendance[]
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
 
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+model User {
+  id               String         @id @default(uuid())
+  name             String
+  username         String         @unique
+  passwordHash     String
+  role             String
+  departmentId     String?
+  departmentName   String?
+  position         String?
+  supervisorId     String?
+  hiringDate       DateTime       @default(now())
+  avatarUrl        String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  status           String         @default("ACTIVE")
+  announcements    Announcement[]
+  attendance       Attendance[]
+  auditLogs        AuditLog[]
+  comments         Comment[]
+  evaluations      Evaluation[]   @relation("EmployeeEvaluations")
+  evalsSupervised  Evaluation[]   @relation("SupervisorEvaluations")
+  leaveRequests    LeaveRequest[] @relation("EmployeeLeaves")
+  leavesSupervised LeaveRequest[] @relation("SupervisorLeaves")
+  tasksAssigned    Task[]         @relation("AssignedTasks")
+  tasksSupervised  Task[]         @relation("SupervisedTasks")
 }
 
 model Task {
   id           String    @id @default(uuid())
   title        String
   description  String
-  status       String    // NOT_STARTED, IN_PROGRESS, COMPLETED, DELAYED
-  priority     String    // URGENT, HIGH, NORMAL, LOW
-  
+  status       String
+  priority     String
   assignedId   String?
-  assignedTo   User?     @relation("AssignedTasks", fields: [assignedId], references: [id])
-  
   supervisorId String?
-  supervisor   User?     @relation("SupervisedTasks", fields: [supervisorId], references: [id])
-  
   startDate    DateTime  @default(now())
   dueDate      DateTime
-  progress     Int       @default(0) // 0 to 100
-  
-  comments     Comment[]
+  progress     Int       @default(0)
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
+  comments     Comment[]
+  assignedTo   User?     @relation("AssignedTasks", fields: [assignedId], references: [id])
+  supervisor   User?     @relation("SupervisedTasks", fields: [supervisorId], references: [id])
 }
 
 model Comment {
   id        String   @id @default(uuid())
   content   String
   taskId    String
-  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
   userId    String
-  user      User     @relation(fields: [userId], references: [id])
   createdAt DateTime @default(now())
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id])
 }
 
 model LeaveRequest {
   id              String   @id @default(uuid())
   employeeId      String
-  employee        User     @relation("EmployeeLeaves", fields: [employeeId], references: [id])
-  
   startDate       DateTime
   endDate         DateTime
-  leaveType       String   // ANNUAL, MEDICAL, EXCEPTIONAL
+  leaveType       String
   reason          String
-  status          String   // PENDING, APPROVED, REJECTED
+  status          String
   rejectionReason String?
-  
   supervisorId    String?
-  supervisor      User?    @relation("SupervisorLeaves", fields: [supervisorId], references: [id])
-  
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+  employee        User     @relation("EmployeeLeaves", fields: [employeeId], references: [id])
+  supervisor      User?    @relation("SupervisorLeaves", fields: [supervisorId], references: [id])
 }
 
 model Announcement {
   id             String    @id @default(uuid())
   title          String
   content        String
-  type           String    // OFFICIAL_DECISION, INSTITUTIONAL_NEWS, URGENT_ALERT, GENERAL_INFO
+  type           String
   authorId       String
-  author         User      @relation(fields: [authorId], references: [id])
-  departmentId   String?   // target department, null if general
-  targetAudience String    // ALL, SUPERVISORS, DEPARTMENT
+  departmentId   String?
+  targetAudience String
   scheduledFor   DateTime?
   createdAt      DateTime  @default(now())
+  author         User      @relation(fields: [authorId], references: [id])
 }
 
 model Attendance {
-  id         String    @id @default(uuid())
-  employeeId String
-  employee   User      @relation(fields: [employeeId], references: [id])
-  date       String    // Format YYYY-MM-DD
-  checkIn    DateTime?
-  checkOut   DateTime?
-  status     String    // PRESENT, ABSENT, LATE
-  lateMinutes Int      @default(0)
+  id          String    @id @default(uuid())
+  employeeId  String
+  date        String
+  checkIn     DateTime?
+  checkOut    DateTime?
+  status      String
+  lateMinutes Int       @default(0)
+  employee    User      @relation(fields: [employeeId], references: [id])
 }
 
 model Evaluation {
   id                 String   @id @default(uuid())
   employeeId         String
-  employee           User     @relation("EmployeeEvaluations", fields: [employeeId], references: [id])
-  
   supervisorId       String
-  supervisor         User     @relation("SupervisorEvaluations", fields: [supervisorId], references: [id])
-  
   date               DateTime @default(now())
-  punctuality        Int      // 1 to 100
-  workQuality        Int      // 1 to 100
-  productivity       Int      // 1 to 100
-  teamwork           Int      // 1 to 100
-  score              Float    // average score
+  punctuality        Int
+  workQuality        Int
+  productivity       Int
+  teamwork           Int
+  score              Float
   supervisorComments String?
   employeeResponse   String?
-  
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
+  employee           User     @relation("EmployeeEvaluations", fields: [employeeId], references: [id])
+  supervisor         User     @relation("SupervisorEvaluations", fields: [supervisorId], references: [id])
 }
 
 model AuditLog {
   id        String   @id @default(uuid())
   timestamp DateTime @default(now())
   userId    String?
-  user      User?    @relation(fields: [userId], references: [id])
   username  String?
   role      String?
-  action    String   // e.g., CREATE_TASK, APPROVE_LEAVE
-  module    String   // e.g., Tasks, HR, Announcements
+  action    String
+  module    String
   ipAddress String
-  status    String   // Success, Failed
+  status    String
+  user      User?    @relation(fields: [userId], references: [id])
 }

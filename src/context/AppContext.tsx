@@ -13,6 +13,7 @@ export interface User {
   supervisorId: string | null;
   hiringDate: string;
   avatarUrl: string | null;
+  status?: string;
 }
 
 export interface Task {
@@ -128,15 +129,16 @@ interface AppContextType {
   auditLogs: AuditLog[];
   notifications: NotificationItem[];
   theme: 'light' | 'dark';
+  language: 'ar' | 'fr';
   isLoading: boolean;
-  
+
   // Actions
   login: (username: string, passwordString: string) => Promise<boolean>;
-  logout: () => void;
-  switchUser: (userId: string) => Promise<void>;
+  logout: () => Promise<void>;
   addNotification: (title: string, message: string, type: NotificationItem['type']) => void;
   markNotificationsAsRead: () => void;
   toggleTheme: () => void;
+  toggleLanguage: () => void;
   refreshData: () => Promise<void>;
 }
 
@@ -154,43 +156,11 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const [evaluations, setEvaluations] = useState<Evaluation[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [language, setLanguage] = useState<'ar' | 'fr'>('ar');
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  // Hardcoded initial realistic notifications
-  const [notifications, setNotifications] = useState<NotificationItem[]>([
-    {
-      id: 'n1',
-      title: 'مهمة عاجلة متأخرة',
-      message: 'المهمة "تحديث خوادم الوزارة الرئيسية" تجاوزت تاريخ الاستحقاق المحدد.',
-      type: 'alert',
-      time: 'منذ ساعتين',
-      read: false,
-    },
-    {
-      id: 'n2',
-      title: 'طلب إجازة جديد',
-      message: 'قدمت زينب الحسيني طلب إجازة مرضية بانتظار المراجعة.',
-      type: 'leave',
-      time: 'منذ 3 ساعات',
-      read: false,
-    },
-    {
-      id: 'n3',
-      title: 'قرار وزاري جديد',
-      message: 'تم نشر قرار تعيين لجنة التحول الرقمي الجديدة بالوزارة.',
-      type: 'announcement',
-      time: 'منذ يوم واحد',
-      read: true,
-    },
-    {
-      id: 'n4',
-      title: 'تنبيه أمني',
-      message: 'محاولة تسجيل دخول فاشلة للمستخدم employee_2 من عنوان IP خارجي.',
-      type: 'security',
-      time: 'منذ يومين',
-      read: true,
-    }
-  ]);
+  // Notifications : vides au départ, alimentées par les actions réelles (addNotification)
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
   // Handle Theme switching
   const toggleTheme = () => {
@@ -202,6 +172,29 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     } else {
       root.classList.remove('dark');
     }
+  };
+
+  // Load saved language on first mount
+  useEffect(() => {
+    const stored = localStorage.getItem('gov_lang');
+    if (stored === 'fr' || stored === 'ar') {
+      setLanguage(stored);
+    }
+  }, []);
+
+  // Apply language to the <html> element: direction (RTL/LTR) + lang attribute.
+  // The lang attribute also drives the font switch (Montserrat for FR) in globals.css.
+  useEffect(() => {
+    const root = window.document.documentElement;
+    root.lang = language;
+    root.dir = language === 'ar' ? 'rtl' : 'ltr';
+  }, [language]);
+
+  // Toggle between Arabic and French
+  const toggleLanguage = () => {
+    const next = language === 'ar' ? 'fr' : 'ar';
+    setLanguage(next);
+    localStorage.setItem('gov_lang', next);
   };
 
   const addNotification = (title: string, message: string, type: NotificationItem['type']) => {
@@ -225,32 +218,26 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     if (!currentUser) return;
     try {
       setIsLoading(true);
-      const userParam = `userId=${currentUser.id}&role=${currentUser.role}`;
 
-      // Fetch Tasks
-      const tasksRes = await fetch(`/api/tasks?${userParam}`);
+      // L'identité vient du cookie JWT côté serveur (plus de userId/role dans l'URL)
+      const [tasksRes, leavesRes, annRes, attRes, evRes, usersRes] = await Promise.all([
+        fetch('/api/tasks'),
+        fetch('/api/leaves'),
+        fetch('/api/announcements'),
+        fetch('/api/attendance'),
+        fetch('/api/evaluations'),
+        fetch('/api/users'),
+      ]);
       if (tasksRes.ok) setTasks(await tasksRes.json());
-
-      // Fetch Leaves
-      const leavesRes = await fetch(`/api/leaves?${userParam}`);
       if (leavesRes.ok) setLeaves(await leavesRes.json());
-
-      // Fetch Announcements
-      const deptId = currentUser.departmentId ? `&departmentId=${currentUser.departmentId}` : '';
-      const annRes = await fetch(`/api/announcements?role=${currentUser.role}${deptId}`);
       if (annRes.ok) setAnnouncements(await annRes.json());
-
-      // Fetch Attendance
-      const attRes = await fetch(`/api/attendance?${userParam}`);
       if (attRes.ok) setAttendance(await attRes.json());
-
-      // Fetch Evaluations
-      const evRes = await fetch(`/api/evaluations?${userParam}`);
       if (evRes.ok) setEvaluations(await evRes.json());
+      if (usersRes.ok) setUsers(await usersRes.json());
 
-      // Fetch Audit Logs (Minister only)
+      // Journal d'audit : Ministre uniquement
       if (currentUser.role === 'MINISTER') {
-        const auditRes = await fetch(`/api/audit-logs?role=MINISTER`);
+        const auditRes = await fetch('/api/audit-logs');
         if (auditRes.ok) setAuditLogs(await auditRes.json());
       }
     } catch (err) {
@@ -260,47 +247,34 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  // Fetch all users on mount
+  // Au démarrage : restaure la session à partir du cookie JWT httpOnly
   useEffect(() => {
-    const initUsers = async () => {
+    const restoreSession = async () => {
       try {
-        const res = await fetch('/api/users');
+        const res = await fetch('/api/auth/me');
         if (res.ok) {
-          const userList = await res.json();
-          setUsers(userList);
-          
-          // Check local storage for session
-          const storedUser = localStorage.getItem('gov_user_session');
-          if (storedUser) {
-            const parsedUser = JSON.parse(storedUser);
-            // Verify the stored user still exists in the user list
-            const foundUser = userList.find((u: any) => u.id === parsedUser.id);
-            if (foundUser) {
-              setCurrentUser(foundUser);
-              setCurrentRole(foundUser.role);
-              setIsAuthenticated(true);
-            } else {
-              localStorage.removeItem('gov_user_session');
-            }
-          }
+          const user = await res.json();
+          setCurrentUser(user);
+          setCurrentRole(user.role);
+          setIsAuthenticated(true);
         }
       } catch (err) {
-        console.error('Error listing initial users:', err);
+        console.error('Error restoring session:', err);
       } finally {
         setIsLoading(false);
       }
     };
-    initUsers();
+    restoreSession();
   }, []);
 
-  // Whenever the active user changes, reload role-specific information
+  // À chaque changement d'utilisateur connecté, recharge ses données
   useEffect(() => {
     if (currentUser) {
       refreshData();
     }
   }, [currentUser]);
 
-  // Login action
+  // Connexion : le serveur vérifie bcrypt et pose un cookie JWT httpOnly
   const login = async (username: string, passwordString: string): Promise<boolean> => {
     try {
       setIsLoading(true);
@@ -314,7 +288,6 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
         setCurrentUser(user);
         setCurrentRole(user.role);
         setIsAuthenticated(true);
-        localStorage.setItem('gov_user_session', JSON.stringify(user));
         return true;
       }
       return false;
@@ -326,41 +299,22 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  // Logout action
-  const logout = () => {
+  // Déconnexion : efface le cookie JWT côté serveur et vide l'état local
+  const logout = async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch (error) {
+      console.error('Logout error:', error);
+    }
     setCurrentUser(null);
     setIsAuthenticated(false);
-    localStorage.removeItem('gov_user_session');
-  };
-
-  // Switch role and update session
-  const switchUser = async (userId: string) => {
-    const selected = users.find((u) => u.id === userId);
-    if (selected) {
-      setCurrentUser(selected);
-      setCurrentRole(selected.role);
-      setIsAuthenticated(true);
-      localStorage.setItem('gov_user_session', JSON.stringify(selected));
-
-      // Insert audit log for changing role/logging in
-      try {
-        await fetch('/api/audit-logs', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            userId: selected.id,
-            username: selected.name,
-            role: selected.role,
-            action: 'SWITCH_USER_SESSION',
-            module: 'Security',
-            ipAddress: '127.0.0.1',
-            status: 'Success',
-          }),
-        });
-      } catch (error) {
-        console.error('Failed to log switch session:', error);
-      }
-    }
+    setTasks([]);
+    setLeaves([]);
+    setAnnouncements([]);
+    setAttendance([]);
+    setEvaluations([]);
+    setAuditLogs([]);
+    setUsers([]);
   };
 
   return (
@@ -378,13 +332,14 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
         auditLogs,
         notifications,
         theme,
+        language,
         isLoading,
         login,
         logout,
-        switchUser,
         addNotification,
         markNotificationsAsRead,
         toggleTheme,
+        toggleLanguage,
         refreshData,
       }}
     >

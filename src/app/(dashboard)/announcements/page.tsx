@@ -2,11 +2,14 @@
 
 import React, { useState } from 'react';
 import { useApp } from '@/context/AppContext';
+import { useTranslation } from '@/lib/i18n';
 import { Megaphone, Plus, Search, Filter, Calendar, User, Info, AlertTriangle, Building, Bookmark } from 'lucide-react';
 import Link from 'next/link';
 
 export default function AnnouncementBoardPage() {
-  const { announcements, currentRole, refreshData } = useApp();
+  const { announcements, currentRole, language, refreshData } = useApp();
+  const { t } = useTranslation();
+  const locale = language === 'ar' ? 'ar-SA' : 'fr-FR';
   
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -31,22 +34,6 @@ export default function AnnouncementBoardPage() {
     }
   };
 
-  const getTypeLabel = (type: string) => {
-    switch (type) {
-      case 'OFFICIAL_DECISION': return 'قرار رسمي';
-      case 'URGENT_ALERT': return 'تنبيه عاجل';
-      case 'INSTITUTIONAL_NEWS': return 'أخبار المؤسسة';
-      default: return 'معلومات عامة';
-    }
-  };
-
-  const getTargetLabel = (target: string) => {
-    switch (target) {
-      case 'ALL': return 'عام للجميع';
-      case 'SUPERVISORS': return 'للمشرفين فقط';
-      default: return 'للقسم المعني';
-    }
-  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -54,8 +41,8 @@ export default function AnnouncementBoardPage() {
       {/* Title */}
       <div className="flex items-center justify-between pb-4 border-b border-gov-border">
         <div>
-          <h2 className="text-xl font-bold text-gov-text-primary">لوحة التعميمات والإعلانات الداخلية</h2>
-          <p className="text-xs text-gov-text-secondary mt-1">تصفح القرارات الرسمية والتنبيهات الموجهة لقطاعات الوزارة</p>
+          <h2 className="text-xl font-bold text-gov-text-primary">{t('ann.boardTitle')}</h2>
+          <p className="text-xs text-gov-text-secondary mt-1">{t('ann.boardSubtitle')}</p>
         </div>
 
         {currentRole !== 'EMPLOYEE' && (
@@ -64,7 +51,7 @@ export default function AnnouncementBoardPage() {
             className="bg-gov-purple-primary hover:opacity-95 text-white text-xs font-bold px-4 py-2.5 rounded-xl cursor-pointer flex items-center gap-2"
           >
             <Plus size={16} />
-            <span>نشر تعميم جديد</span>
+            <span>{t('ann.newBtn')}</span>
           </Link>
         )}
       </div>
@@ -75,7 +62,7 @@ export default function AnnouncementBoardPage() {
           <Search size={18} className="text-gov-text-secondary" />
           <input
             type="text"
-            placeholder="البحث في التعميمات المنشورة..."
+            placeholder={t('ann.searchPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full text-xs text-gov-text-primary outline-none"
@@ -89,11 +76,11 @@ export default function AnnouncementBoardPage() {
             onChange={(e) => setTypeFilter(e.target.value)}
             className="text-xs font-semibold text-gov-text-primary outline-none w-full md:w-auto"
           >
-            <option value="ALL">كل التصنيفات</option>
-            <option value="OFFICIAL_DECISION">قرار رسمي</option>
-            <option value="URGENT_ALERT">تنبيه عاجل</option>
-            <option value="INSTITUTIONAL_NEWS">أخبار المؤسسة</option>
-            <option value="GENERAL_INFO">معلومات عامة</option>
+            <option value="ALL">{t('ann.allTypes')}</option>
+            <option value="OFFICIAL_DECISION">{t('annType.OFFICIAL_DECISION')}</option>
+            <option value="URGENT_ALERT">{t('annType.URGENT_ALERT')}</option>
+            <option value="INSTITUTIONAL_NEWS">{t('annType.INSTITUTIONAL_NEWS')}</option>
+            <option value="GENERAL_INFO">{t('annType.GENERAL_INFO')}</option>
           </select>
         </div>
       </div>
@@ -103,7 +90,7 @@ export default function AnnouncementBoardPage() {
         {filteredAnnouncements.length === 0 ? (
           <div className="bg-gov-card border border-gov-border rounded-3xl p-16 text-center text-xs text-gov-text-secondary flex flex-col items-center justify-center gap-3">
             <Megaphone size={40} className="text-gov-text-secondary/40 animate-bounce" />
-            <span>لا توجد تعميمات منشورة مطابقة للبحث حالياً.</span>
+            <span>{t('ann.noMatch')}</span>
           </div>
         ) : (
           filteredAnnouncements.map((ann) => (
@@ -115,22 +102,22 @@ export default function AnnouncementBoardPage() {
               <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-gov-border">
                 <div className="flex items-center gap-2.5">
                   <span className={`text-[10px] font-bold px-3 py-1 rounded-full border ${getTagColor(ann.type)}`}>
-                    {getTypeLabel(ann.type)}
+                    {t('annType.' + ann.type)}
                   </span>
                   <span className="text-[10px] font-bold bg-gov-bg border border-gov-border text-gov-text-secondary px-2.5 py-1 rounded-full flex items-center gap-1">
                     <Bookmark size={10} />
-                    <span>الجمهور المستهدف: {getTargetLabel(ann.targetAudience)}</span>
+                    <span>{t('ann.targetLabel')} {t('annTarget.' + ann.targetAudience)}</span>
                   </span>
                 </div>
                 
                 <div className="flex items-center gap-4 text-[10px] text-gov-text-secondary">
                   <span className="flex items-center gap-1">
                     <Calendar size={12} />
-                    <span>تاريخ النشر: {new Date(ann.createdAt).toLocaleDateString('ar-SA')}</span>
+                    <span>{t('ann.publishedOn')} {new Date(ann.createdAt).toLocaleDateString(locale)}</span>
                   </span>
                   <span className="flex items-center gap-1 font-bold">
                     <User size={12} className="text-gov-purple-primary" />
-                    <span>الموقع الإداري: {ann.author.name} ({ann.author.position})</span>
+                    <span>{t('ann.authorLabel')} {ann.author.name} ({ann.author.position})</span>
                   </span>
                 </div>
               </div>

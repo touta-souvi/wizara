@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import { useApp } from '@/context/AppContext';
-import { 
+import { useTranslation } from '@/lib/i18n';
+import {
   CheckSquare, 
   Clock, 
   Calendar, 
@@ -20,24 +21,65 @@ import {
 import Link from 'next/link';
 
 export default function HomePage() {
-  const { 
-    currentRole, 
-    currentUser, 
-    tasks, 
-    leaves, 
-    announcements, 
-    attendance, 
-    refreshData 
+  const {
+    currentRole,
+    currentUser,
+    users,
+    tasks,
+    leaves,
+    announcements,
+    attendance,
+    language,
+    refreshData
   } = useApp();
+  const { t } = useTranslation();
+  const locale = language === 'ar' ? 'ar-SA' : 'fr-FR';
 
   const [attendanceLoading, setAttendanceLoading] = useState(false);
 
-  // Stats calculations
+  // Stats calculations (toutes calculées à partir de données RÉELLES)
   const totalTasks = tasks.length;
   const completedTasks = tasks.filter(t => t.status === 'COMPLETED').length;
   const inProgressTasks = tasks.filter(t => t.status === 'IN_PROGRESS').length;
   const delayedTasks = tasks.filter(t => t.status === 'DELAYED').length;
   const completionRate = totalTasks ? Math.round((completedTasks / totalTasks) * 100) : 0;
+
+  // Indice de performance global = moyenne d'avancement des tâches réelles
+  const avgProgress = totalTasks
+    ? Math.round(tasks.reduce((s, t) => s + (t.progress || 0), 0) / totalTasks)
+    : 0;
+
+  // Départements calculés à partir des utilisateurs et tâches réels (vide tant qu'il n'y a pas de données)
+  const departments = React.useMemo(() => {
+    const map: Record<string, { name: string; employees: number; supervisor: string | null; progressSum: number; progressCount: number }> = {};
+    users.forEach((u) => {
+      const dep = u.departmentName;
+      if (!dep) return;
+      if (!map[dep]) map[dep] = { name: dep, employees: 0, supervisor: null, progressSum: 0, progressCount: 0 };
+      if (u.role === 'EMPLOYEE') map[dep].employees++;
+      if (u.role === 'SUPERVISOR') map[dep].supervisor = u.name;
+    });
+    tasks.forEach((t) => {
+      const dep = t.assignedTo?.departmentName;
+      if (dep && map[dep]) { map[dep].progressSum += (t.progress || 0); map[dep].progressCount++; }
+    });
+    return Object.values(map).map((d) => ({
+      name: d.name,
+      employees: d.employees,
+      supervisor: d.supervisor,
+      progress: d.progressCount ? Math.round(d.progressSum / d.progressCount) : 0,
+    }));
+  }, [users, tasks]);
+
+  // Nombre de demandes de congé de l'utilisateur par type (données réelles, 0 au départ)
+  const leaveCounts = {
+    ANNUAL: leaves.filter((l) => l.leaveType === 'ANNUAL').length,
+    MEDICAL: leaves.filter((l) => l.leaveType === 'MEDICAL').length,
+    EXCEPTIONAL: leaves.filter((l) => l.leaveType === 'EXCEPTIONAL').length,
+  };
+
+  // Présences du jour de l'équipe (pour le superviseur)
+  const teamAttendanceToday = attendance.filter((a) => a.date === new Date().toISOString().split('T')[0]);
 
   // Find today's attendance for current user
   const todayStr = new Date().toISOString().split('T')[0];
@@ -61,7 +103,7 @@ export default function HomePage() {
         await refreshData();
       } else {
         const err = await res.json();
-        alert(err.error || 'حدث خطأ أثناء تسجيل الحضور');
+        alert(err.error || t('dash.attendanceError'));
       }
     } catch (e) {
       console.error(e);
@@ -79,7 +121,7 @@ export default function HomePage() {
         body: JSON.stringify({
           leaveId,
           status,
-          rejectionReason: status === 'REJECTED' ? 'تم الرفض لمتطلبات مصلحة العمل' : null,
+          rejectionReason: status === 'REJECTED' ? t('dash.rejectionDefault') : null,
           supervisorId: currentUser.id,
         }),
       });
@@ -101,30 +143,16 @@ export default function HomePage() {
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div>
             <span className="text-xs font-bold text-gov-purple-primary tracking-wider uppercase bg-gov-purple-light px-3 py-1 rounded-full">
-              لوحة التحكم الرئيسية
+              {t('dash.heroBadge')}
             </span>
             <h1 className="text-2xl md:text-3xl font-extrabold text-gov-text-primary mt-3">
-              نظام إدارة المهام والموارد البشرية الوزاري
+              {t('dash.heroTitle')}
             </h1>
             <p className="text-sm text-gov-text-secondary mt-1.5">
-              4 وحدات رئيسية • 12 صفحة تفاعلية • 3 أدوار وظيفية
+              {t('dash.heroSubtitle')}
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-4">
-            <div className="bg-white dark:bg-gov-card border border-gov-border rounded-2xl px-5 py-3 text-center min-w-[100px]">
-              <div className="text-xs text-gov-text-secondary font-medium">مرحلة الأنظمة</div>
-              <div className="text-lg font-bold text-gov-purple-primary mt-0.5">مكتمل MVP</div>
-            </div>
-            <div className="bg-white dark:bg-gov-card border border-gov-border rounded-2xl px-5 py-3 text-center min-w-[100px]">
-              <div className="text-xs text-gov-text-secondary font-medium">الوحدات الأساسية</div>
-              <div className="text-lg font-bold text-gov-green-primary mt-0.5">4 موديولات</div>
-            </div>
-            <div className="bg-white dark:bg-gov-card border border-gov-border rounded-2xl px-5 py-3 text-center min-w-[100px]">
-              <div className="text-xs text-gov-text-secondary font-medium">الأدوار المتاحة</div>
-              <div className="text-lg font-bold text-gov-amber-primary mt-0.5">3 أدوار</div>
-            </div>
-          </div>
         </div>
       </div>
 
@@ -137,7 +165,7 @@ export default function HomePage() {
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
             <div className="bg-gov-card border border-gov-border rounded-2xl p-5 shadow-sm">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-gov-text-secondary">معدل الإنجاز العام</span>
+                <span className="text-xs font-bold text-gov-text-secondary">{t('dash.completionRate')}</span>
                 <TrendingUp size={18} className="text-gov-purple-primary" />
               </div>
               <div className="text-3xl font-extrabold text-gov-text-primary mt-3">% {completionRate}</div>
@@ -151,29 +179,29 @@ export default function HomePage() {
 
             <div className="bg-gov-card border border-gov-border rounded-2xl p-5 shadow-sm">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-gov-text-secondary">المهام المنجزة</span>
+                <span className="text-xs font-bold text-gov-text-secondary">{t('dash.completedTasks')}</span>
                 <CheckCircle2 size={18} className="text-gov-green-primary" />
               </div>
               <div className="text-3xl font-extrabold text-gov-text-primary mt-3">{completedTasks}</div>
-              <div className="text-[10px] text-gov-text-secondary mt-1">مهمة مكتملة بنجاح</div>
+              <div className="text-[10px] text-gov-text-secondary mt-1">{t('dash.completedTasksSub')}</div>
             </div>
 
             <div className="bg-gov-card border border-gov-border rounded-2xl p-5 shadow-sm">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-gov-text-secondary">المهام المتأخرة</span>
+                <span className="text-xs font-bold text-gov-text-secondary">{t('dash.delayedTasks')}</span>
                 <AlertTriangle size={18} className="text-gov-coral-primary" />
               </div>
               <div className="text-3xl font-extrabold text-gov-text-primary mt-3">{delayedTasks}</div>
-              <div className="text-[10px] text-gov-coral-primary font-bold mt-1">تتطلب تدخل فوري</div>
+              <div className="text-[10px] text-gov-coral-primary font-bold mt-1">{t('dash.delayedSub')}</div>
             </div>
 
             <div className="bg-gov-card border border-gov-border rounded-2xl p-5 shadow-sm">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-gov-text-secondary">مؤشر كفاءة الأداء الوزاري</span>
+                <span className="text-xs font-bold text-gov-text-secondary">{t('dash.kpi')}</span>
                 <Award size={18} className="text-gov-amber-primary" />
               </div>
-              <div className="text-3xl font-extrabold text-gov-text-primary mt-3">91.8 %</div>
-              <div className="text-[10px] text-gov-text-secondary mt-1">تقييم مبني على مؤشرات الأداء (KPIs)</div>
+              <div className="text-3xl font-extrabold text-gov-text-primary mt-3">% {avgProgress}</div>
+              <div className="text-[10px] text-gov-text-secondary mt-1">{t('dash.kpiSub')}</div>
             </div>
           </div>
 
@@ -181,57 +209,44 @@ export default function HomePage() {
             {/* Department Performance List */}
             <div className="bg-gov-card border border-gov-border rounded-3xl p-6 shadow-sm lg:col-span-2">
               <div className="flex items-center justify-between pb-4 border-b border-gov-border mb-4">
-                <h3 className="font-bold text-base text-gov-text-primary">مؤشرات أداء قطاعات الوزارة</h3>
+                <h3 className="font-bold text-base text-gov-text-primary">{t('dash.deptPerf')}</h3>
                 <Link href="/reports/bi" className="text-xs text-gov-purple-primary font-bold hover:underline flex items-center gap-1">
-                  <span>تفاصيل التحليلات</span>
+                  <span>{t('dash.analyticsDetails')}</span>
                   <ArrowUpRight size={14} />
                 </Link>
               </div>
 
               <div className="flex flex-col gap-4">
-                {/* IT Dept */}
-                <div className="p-4 bg-white dark:bg-gov-card/30 border border-gov-border rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-gov-purple-light flex items-center justify-center text-gov-purple-primary font-bold">
-                      <Building size={18} />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-bold text-gov-text-primary">إدارة تقنية المعلومات والخدمات الرقمية</h4>
-                      <p className="text-xs text-gov-text-secondary">المشرف: خالد المنصوري • 2 موظفين</p>
-                    </div>
+                {departments.length === 0 ? (
+                  <div className="text-center py-8 text-xs text-gov-text-secondary">
+                    {t('common.empty')}
                   </div>
-                  <div className="flex items-center gap-4">
-                    <div className="text-right">
-                      <div className="text-xs text-gov-text-secondary">نسبة الإنجاز</div>
-                      <div className="text-sm font-bold text-gov-text-primary">% 75</div>
+                ) : (
+                  departments.map((dept) => (
+                    <div key={dept.name} className="p-4 bg-white dark:bg-gov-card/30 border border-gov-border rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-gov-purple-light flex items-center justify-center text-gov-purple-primary font-bold">
+                          <Building size={18} />
+                        </div>
+                        <div>
+                          <h4 className="text-sm font-bold text-gov-text-primary">{dept.name}</h4>
+                          <p className="text-xs text-gov-text-secondary">
+                            {dept.supervisor ? `${t('dash.supervisorPrefix')} ${dept.supervisor} • ` : ''}{dept.employees} {t('dash.employeesCount')}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <div className="text-right">
+                          <div className="text-xs text-gov-text-secondary">{t('dash.completionPct')}</div>
+                          <div className="text-sm font-bold text-gov-text-primary">% {dept.progress}</div>
+                        </div>
+                        <div className="w-24 bg-gov-border h-2 rounded-full overflow-hidden">
+                          <div className="bg-gov-purple-primary h-full" style={{ width: `${dept.progress}%` }}></div>
+                        </div>
+                      </div>
                     </div>
-                    <div className="w-24 bg-gov-border h-2 rounded-full overflow-hidden">
-                      <div className="bg-gov-purple-primary h-full" style={{ width: '75%' }}></div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* HR Dept */}
-                <div className="p-4 bg-white dark:bg-gov-card/30 border border-gov-border rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-gov-green-light flex items-center justify-center text-gov-green-primary font-bold">
-                      <Building size={18} />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-bold text-gov-text-primary">إدارة التطوير الإداري والموارد البشرية</h4>
-                      <p className="text-xs text-gov-text-secondary">المشرف: فاطمة الهاشمي • 2 موظفين</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-4">
-                    <div className="text-right">
-                      <div className="text-xs text-gov-text-secondary">نسبة الإنجاز</div>
-                      <div className="text-sm font-bold text-gov-text-primary">% 50</div>
-                    </div>
-                    <div className="w-24 bg-gov-border h-2 rounded-full overflow-hidden">
-                      <div className="bg-gov-green-primary h-full" style={{ width: '50%' }}></div>
-                    </div>
-                  </div>
-                </div>
+                  ))
+                )}
               </div>
             </div>
 
@@ -240,7 +255,7 @@ export default function HomePage() {
               <div className="flex items-center justify-between pb-4 border-b border-gov-border mb-4">
                 <h3 className="font-bold text-base text-gov-text-primary flex items-center gap-2">
                   <AlertTriangle size={18} className="text-gov-coral-primary" />
-                  مهام حرجة متأخرة
+                  {t('dash.criticalDelayed')}
                 </h3>
               </div>
               <div className="flex flex-col gap-3">
@@ -252,8 +267,8 @@ export default function HomePage() {
                   >
                     <div className="text-xs font-bold text-gov-text-primary truncate">{task.title}</div>
                     <div className="flex items-center justify-between text-[10px] text-gov-text-secondary">
-                      <span>المكلف: {task.assignedTo?.name || 'غير محدد'}</span>
-                      <span className="text-gov-coral-primary font-bold">متأخرة منذ {new Date(task.dueDate).toLocaleDateString('ar-SA')}</span>
+                      <span>{t('dash.assigneePrefix')} {task.assignedTo?.name || t('common.notSpecified')}</span>
+                      <span className="text-gov-coral-primary font-bold">{t('dash.delayedSince')} {new Date(task.dueDate).toLocaleDateString(locale)}</span>
                     </div>
                   </Link>
                 ))}
@@ -269,7 +284,7 @@ export default function HomePage() {
           {/* Supervisor Statistics Grid */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="bg-gov-card border border-gov-border rounded-2xl p-5 shadow-sm">
-              <div className="text-xs font-bold text-gov-text-secondary">معدل إنجاز الفريق</div>
+              <div className="text-xs font-bold text-gov-text-secondary">{t('dash.teamCompletion')}</div>
               <div className="text-3xl font-extrabold text-gov-text-primary mt-3">% {completionRate}</div>
               <div className="w-full bg-gov-border h-2 rounded-full mt-3 overflow-hidden">
                 <div className="bg-gov-purple-primary h-full" style={{ width: `${completionRate}%` }}></div>
@@ -277,17 +292,17 @@ export default function HomePage() {
             </div>
 
             <div className="bg-gov-card border border-gov-border rounded-2xl p-5 shadow-sm">
-              <div className="text-xs font-bold text-gov-text-secondary">مهام قيد التنفيذ حالياً</div>
+              <div className="text-xs font-bold text-gov-text-secondary">{t('dash.inProgressNow')}</div>
               <div className="text-3xl font-extrabold text-gov-text-primary mt-3">{inProgressTasks}</div>
-              <div className="text-[10px] text-gov-text-secondary mt-1">مكلف بها أعضاء الفريق</div>
+              <div className="text-[10px] text-gov-text-secondary mt-1">{t('dash.inProgressSub')}</div>
             </div>
 
             <div className="bg-gov-card border border-gov-border rounded-2xl p-5 shadow-sm">
-              <div className="text-xs font-bold text-gov-text-secondary">طلبات الإجازة المعلقة</div>
+              <div className="text-xs font-bold text-gov-text-secondary">{t('dash.pendingLeaves')}</div>
               <div className="text-3xl font-extrabold text-gov-text-primary mt-3">
                 {leaves.filter(l => l.status === 'PENDING').length}
               </div>
-              <div className="text-[10px] text-gov-purple-primary font-bold mt-1">تنتظر مراجعتك واعتمادك</div>
+              <div className="text-[10px] text-gov-purple-primary font-bold mt-1">{t('dash.pendingLeavesSub')}</div>
             </div>
           </div>
 
@@ -295,13 +310,13 @@ export default function HomePage() {
             {/* Leaves Pending Approval Widget */}
             <div className="bg-gov-card border border-gov-border rounded-3xl p-6 shadow-sm lg:col-span-2">
               <h3 className="font-bold text-base text-gov-text-primary pb-4 border-b border-gov-border mb-4">
-                طلبات إجازة تتطلب موافقة عاجلة
+                {t('dash.leavesNeedApproval')}
               </h3>
 
               <div className="flex flex-col gap-4">
                 {leaves.filter(l => l.status === 'PENDING').length === 0 ? (
                   <div className="text-center py-8 text-xs text-gov-text-secondary">
-                    لا توجد طلبات إجازة معلقة حالياً.
+                    {t('dash.noPendingLeaves')}
                   </div>
                 ) : (
                   leaves.filter(l => l.status === 'PENDING').map((leave) => (
@@ -312,7 +327,7 @@ export default function HomePage() {
                       <div>
                         <div className="text-sm font-bold text-gov-text-primary">{leave.employee.name}</div>
                         <div className="text-xs text-gov-text-secondary mt-1">
-                          نوع الإجازة: <span className="font-bold">{leave.leaveType}</span> • التاريخ: {new Date(leave.startDate).toLocaleDateString('ar-SA')} إلى {new Date(leave.endDate).toLocaleDateString('ar-SA')}
+                          {t('dash.leaveTypeLabel')} <span className="font-bold">{t('leaveType.' + leave.leaveType)}</span> • {t('dash.dateLabel')} {new Date(leave.startDate).toLocaleDateString(locale)} {t('common.to')} {new Date(leave.endDate).toLocaleDateString(locale)}
                         </div>
                         <p className="text-xs text-gov-text-secondary mt-2 bg-gov-bg p-2 rounded-lg italic">
                           "{leave.reason}"
@@ -324,13 +339,13 @@ export default function HomePage() {
                           onClick={() => handleLeaveApproval(leave.id, 'APPROVED')}
                           className="bg-gov-green-primary text-white text-xs font-bold px-3 py-2 rounded-xl hover:opacity-90 cursor-pointer"
                         >
-                          اعتماد وقبول
+                          {t('dash.approve')}
                         </button>
                         <button
                           onClick={() => handleLeaveApproval(leave.id, 'REJECTED')}
                           className="bg-gov-coral-primary text-white text-xs font-bold px-3 py-2 rounded-xl hover:opacity-90 cursor-pointer"
                         >
-                          رفض الطلب
+                          {t('dash.reject')}
                         </button>
                       </div>
                     </div>
@@ -342,38 +357,35 @@ export default function HomePage() {
             {/* Team Attendance Widget */}
             <div className="bg-gov-card border border-gov-border rounded-3xl p-6 shadow-sm">
               <h3 className="font-bold text-base text-gov-text-primary pb-4 border-b border-gov-border mb-4">
-                حالة الحضور اليومي للفريق
+                {t('dash.teamAttendance')}
               </h3>
               <div className="flex flex-col gap-4">
-                <div className="p-3 bg-white dark:bg-gov-card/30 border border-gov-border rounded-2xl flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full overflow-hidden bg-gov-border">
-                      <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=80" className="w-full h-full object-cover" />
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-bold text-gov-text-primary">عمر الفاروق البشير</h4>
-                      <p className="text-[10px] text-gov-text-secondary">مطور نظم الويب</p>
-                    </div>
+                {teamAttendanceToday.length === 0 ? (
+                  <div className="text-center py-8 text-xs text-gov-text-secondary">
+                    {t('dash.noAttendanceToday')}
                   </div>
-                  <span className="text-[10px] bg-gov-green-light text-gov-green-primary px-2.5 py-1 rounded-full font-bold">
-                    حاضر (08:00 ص)
-                  </span>
-                </div>
-
-                <div className="p-3 bg-white dark:bg-gov-card/30 border border-gov-border rounded-2xl flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full overflow-hidden bg-gov-border">
-                      <img src="https://images.unsplash.com/photo-1580489944761-15a19d654956?w=80" className="w-full h-full object-cover" />
+                ) : (
+                  teamAttendanceToday.map((att) => (
+                    <div key={att.id} className="p-3 bg-white dark:bg-gov-card/30 border border-gov-border rounded-2xl flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-gov-border flex items-center justify-center text-gov-text-secondary text-xs font-bold">
+                          {att.employee?.name?.charAt(0) || '؟'}
+                        </div>
+                        <div>
+                          <h4 className="text-xs font-bold text-gov-text-primary">{att.employee?.name || ''}</h4>
+                          <p className="text-[10px] text-gov-text-secondary">{att.employee?.position || ''}</p>
+                        </div>
+                      </div>
+                      <span className={`text-[10px] px-2.5 py-1 rounded-full font-bold ${
+                        att.status === 'LATE' ? 'bg-gov-amber-light text-gov-amber-primary' :
+                        att.status === 'ABSENT' ? 'bg-gov-coral-light text-gov-coral-primary' :
+                        'bg-gov-green-light text-gov-green-primary'
+                      }`}>
+                        {att.status === 'LATE' ? `${t('att.LATE')} (${att.lateMinutes} ${t('common.minutes')})` : t('att.' + att.status)}
+                      </span>
                     </div>
-                    <div>
-                      <h4 className="text-xs font-bold text-gov-text-primary">زينب الحسيني الجعفري</h4>
-                      <p className="text-[10px] text-gov-text-secondary">مهندسة أمن معلومات</p>
-                    </div>
-                  </div>
-                  <span className="text-[10px] bg-gov-amber-light text-gov-amber-primary px-2.5 py-1 rounded-full font-bold">
-                    متأخرة (12 دقيقة)
-                  </span>
-                </div>
+                  ))
+                )}
               </div>
             </div>
           </div>
@@ -391,33 +403,33 @@ export default function HomePage() {
             <div className="bg-gov-card border border-gov-border rounded-3xl p-6 shadow-sm">
               <h3 className="font-bold text-base text-gov-text-primary mb-4 flex items-center gap-2">
                 <UserCheck size={18} className="text-gov-purple-primary" />
-                سجل الدوام والتحضير الإلكتروني اليوم
+                {t('dash.attendanceLog')}
               </h3>
 
               <div className="p-5 bg-white dark:bg-gov-card/30 border border-gov-border rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-6">
                 <div>
-                  <div className="text-xs text-gov-text-secondary">تاريخ اليوم: {new Date().toLocaleDateString('ar-SA', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</div>
+                  <div className="text-xs text-gov-text-secondary">{t('dash.todayLabel')} {new Date().toLocaleDateString(locale, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</div>
                   <div className="text-sm font-semibold text-gov-text-primary mt-2 flex items-center gap-2">
-                    <span>حالة اليوم الإدارية:</span>
+                    <span>{t('dash.adminStatus')}</span>
                     {userTodayAttendance?.checkIn ? (
                       <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
                         userTodayAttendance.status === 'LATE' 
                           ? 'bg-gov-amber-light text-gov-amber-primary border border-gov-amber-primary/20' 
                           : 'bg-gov-green-light text-gov-green-primary border border-gov-green-primary/20'
                       }`}>
-                        {userTodayAttendance.status === 'LATE' ? `حاضر متأخر (${userTodayAttendance.lateMinutes} دقيقة)` : 'حاضر في الموعد'}
+                        {userTodayAttendance.status === 'LATE' ? `${t('dash.latePresent')} (${userTodayAttendance.lateMinutes} ${t('common.minutes')})` : t('dash.presentOnTime')}
                       </span>
                     ) : (
                       <span className="bg-gov-coral-light text-gov-coral-primary border border-gov-coral-primary/20 px-2.5 py-0.5 rounded-full text-xs font-bold">
-                        لم يتم تسجيل حضورك بعد
+                        {t('dash.notCheckedIn')}
                       </span>
                     )}
                   </div>
                   
                   {userTodayAttendance?.checkIn && (
                     <div className="text-xs text-gov-text-secondary mt-2">
-                      تسجيل الحضور: {new Date(userTodayAttendance.checkIn).toLocaleTimeString('ar-SA')}
-                      {userTodayAttendance.checkOut && ` | تسجيل الانصراف: ${new Date(userTodayAttendance.checkOut).toLocaleTimeString('ar-SA')}`}
+                      {t('dash.checkInLabel')} {new Date(userTodayAttendance.checkIn).toLocaleTimeString(locale)}
+                      {userTodayAttendance.checkOut && ` | ${t('dash.checkOutLabel')} ${new Date(userTodayAttendance.checkOut).toLocaleTimeString(locale)}`}
                     </div>
                   )}
                 </div>
@@ -428,14 +440,14 @@ export default function HomePage() {
                     onClick={() => handleAttendanceAction('CHECK_IN')}
                     className="bg-gov-green-primary text-white text-xs font-bold px-4 py-3 rounded-xl hover:opacity-90 disabled:opacity-50 cursor-pointer flex items-center gap-2"
                   >
-                    <span>تسجيل حضور صباحي</span>
+                    <span>{t('dash.checkInBtn')}</span>
                   </button>
                   <button
                     disabled={!userTodayAttendance?.checkIn || !!userTodayAttendance?.checkOut || attendanceLoading}
                     onClick={() => handleAttendanceAction('CHECK_OUT')}
                     className="bg-gov-coral-primary text-white text-xs font-bold px-4 py-3 rounded-xl hover:opacity-90 disabled:opacity-50 cursor-pointer flex items-center gap-2"
                   >
-                    <span>تسجيل انصراف مغادرة</span>
+                    <span>{t('dash.checkOutBtn')}</span>
                   </button>
                 </div>
               </div>
@@ -444,9 +456,9 @@ export default function HomePage() {
             {/* My Tasks List */}
             <div className="bg-gov-card border border-gov-border rounded-3xl p-6 shadow-sm">
               <div className="flex items-center justify-between pb-4 border-b border-gov-border mb-4">
-                <h3 className="font-bold text-base text-gov-text-primary">جدول مهامي الشخصية المكلف بها</h3>
+                <h3 className="font-bold text-base text-gov-text-primary">{t('dash.myTasks')}</h3>
                 <Link href="/tasks/list" className="text-xs text-gov-purple-primary font-bold hover:underline flex items-center gap-1">
-                  <span>جدول كل المهام</span>
+                  <span>{t('dash.allTasks')}</span>
                   <ArrowUpRight size={14} />
                 </Link>
               </div>
@@ -454,7 +466,7 @@ export default function HomePage() {
               <div className="flex flex-col gap-4">
                 {tasks.length === 0 ? (
                   <div className="text-center py-8 text-xs text-gov-text-secondary">
-                    لا توجد مهام مكلف بها حالياً.
+                    {t('dash.noMyTasks')}
                   </div>
                 ) : (
                   tasks.map((task) => (
@@ -470,7 +482,7 @@ export default function HomePage() {
                             task.priority === 'HIGH' ? 'bg-gov-amber-light text-gov-amber-primary border border-gov-amber-primary/20' :
                             'bg-gov-purple-light text-gov-purple-primary border border-gov-purple-primary/20'
                           }`}>
-                            {task.priority === 'URGENT' ? 'عاجل جداً' : task.priority === 'HIGH' ? 'أولوية مرتفعة' : 'أولوية عادية'}
+                            {t('priority.' + task.priority)}
                           </span>
                         </div>
                         <p className="text-xs text-gov-text-secondary mt-1 max-w-lg truncate">{task.description}</p>
@@ -484,16 +496,14 @@ export default function HomePage() {
                             task.status === 'IN_PROGRESS' ? 'bg-gov-purple-light text-gov-purple-primary' :
                             'bg-gov-border text-gov-text-secondary'
                           }`}>
-                            {task.status === 'COMPLETED' ? 'مكتملة' :
-                             task.status === 'DELAYED' ? 'متأخرة' :
-                             task.status === 'IN_PROGRESS' ? 'قيد التنفيذ' : 'لم تبدأ'}
+                            {t('status.' + task.status)}
                           </span>
                         </div>
                         <Link 
                           href={`/tasks/${task.id}`}
                           className="bg-gov-bg border border-gov-border hover:bg-gov-border/30 text-gov-text-primary text-xs font-bold px-3.5 py-2 rounded-xl transition-all duration-200"
                         >
-                          عرض وتحديث
+                          {t('dash.viewUpdate')}
                         </Link>
                       </div>
                     </div>
@@ -508,27 +518,27 @@ export default function HomePage() {
             {/* Leave Balances */}
             <div className="bg-gov-card border border-gov-border rounded-3xl p-6 shadow-sm">
               <h3 className="font-bold text-base text-gov-text-primary pb-4 border-b border-gov-border mb-4">
-                أرصدة إجازاتي السنوية
+                {t('dash.myLeaveBalances')}
               </h3>
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className="p-3 bg-white dark:bg-gov-card/30 border border-gov-border rounded-2xl">
-                  <div className="text-[10px] text-gov-text-secondary">سنوية</div>
-                  <div className="text-lg font-bold text-gov-purple-primary mt-1">24</div>
+                  <div className="text-[10px] text-gov-text-secondary">{t('leaveType.ANNUAL')}</div>
+                  <div className="text-lg font-bold text-gov-purple-primary mt-1">{leaveCounts.ANNUAL}</div>
                 </div>
                 <div className="p-3 bg-white dark:bg-gov-card/30 border border-gov-border rounded-2xl">
-                  <div className="text-[10px] text-gov-text-secondary">مرضية</div>
-                  <div className="text-lg font-bold text-gov-green-primary mt-1">12</div>
+                  <div className="text-[10px] text-gov-text-secondary">{t('leaveType.MEDICAL')}</div>
+                  <div className="text-lg font-bold text-gov-green-primary mt-1">{leaveCounts.MEDICAL}</div>
                 </div>
                 <div className="p-3 bg-white dark:bg-gov-card/30 border border-gov-border rounded-2xl">
-                  <div className="text-[10px] text-gov-text-secondary">استثنائي</div>
-                  <div className="text-lg font-bold text-gov-amber-primary mt-1">5</div>
+                  <div className="text-[10px] text-gov-text-secondary">{t('leaveType.EXCEPTIONAL')}</div>
+                  <div className="text-lg font-bold text-gov-amber-primary mt-1">{leaveCounts.EXCEPTIONAL}</div>
                 </div>
               </div>
               <Link 
                 href="/hr/leaves"
                 className="w-full mt-4 bg-gov-purple-primary hover:opacity-95 text-white text-center font-bold text-xs py-3 rounded-xl block cursor-pointer"
               >
-                تقديم طلب إجازة طارئة
+                {t('dash.requestUrgentLeave')}
               </Link>
             </div>
 
@@ -536,7 +546,7 @@ export default function HomePage() {
             <div className="bg-gov-card border border-gov-border rounded-3xl p-6 shadow-sm">
               <h3 className="font-bold text-base text-gov-text-primary pb-4 border-b border-gov-border mb-4 flex items-center gap-2">
                 <Megaphone size={18} className="text-gov-amber-primary" />
-                آخر التعميمات الداخلية
+                {t('dash.latestAnnouncements')}
               </h3>
               <div className="flex flex-col gap-4">
                 {announcements.slice(0, 2).map((ann) => (
@@ -546,7 +556,7 @@ export default function HomePage() {
                       ann.type === 'URGENT_ALERT' ? 'bg-gov-coral-light text-gov-coral-primary' :
                       'bg-gov-amber-light text-gov-amber-primary'
                     }`}>
-                      {ann.type === 'OFFICIAL_DECISION' ? 'قرار رسمي' : ann.type === 'URGENT_ALERT' ? 'تنبيه عاجل' : 'خبر هام'}
+                      {t('annType.' + ann.type)}
                     </span>
                     <h4 className="text-xs font-bold text-gov-text-primary mt-2 leading-snug">{ann.title}</h4>
                     <p className="text-[10px] text-gov-text-secondary mt-1 leading-normal line-clamp-2">{ann.content}</p>

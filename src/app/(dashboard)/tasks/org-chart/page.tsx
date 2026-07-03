@@ -1,11 +1,20 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
+import { useTranslation } from '@/lib/i18n';
 import { GitCommit, Shield, Users, User, ArrowDown, ChevronRight, ChevronLeft } from 'lucide-react';
 
 export default function OrgChartPage() {
-  const { users } = useApp();
+  const router = useRouter();
+  const { users, currentRole } = useApp();
+  const { t } = useTranslation();
+
+  // Garde : les employés n'accèdent pas à l'organigramme
+  useEffect(() => {
+    if (currentRole === 'EMPLOYEE') router.push('/');
+  }, [currentRole]);
 
   const minister = users.find(u => u.role === 'MINISTER');
   const supervisors = users.filter(u => u.role === 'SUPERVISOR');
@@ -20,8 +29,8 @@ export default function OrgChartPage() {
       {/* Title Header */}
       <div className="flex items-center justify-between pb-4 border-b border-gov-border">
         <div>
-          <h2 className="text-xl font-bold text-gov-text-primary">الهيكل التنظيمي للوزارة</h2>
-          <p className="text-xs text-gov-text-secondary mt-1">تتبع الهيكل الوظيفي وخطوط التكليف المباشر والتبعية الإدارية للوزارة</p>
+          <h2 className="text-xl font-bold text-gov-text-primary">{t('org.title')}</h2>
+          <p className="text-xs text-gov-text-secondary mt-1">{t('org.subtitle')}</p>
         </div>
       </div>
 
@@ -32,12 +41,12 @@ export default function OrgChartPage() {
         {minister && (
           <div className="flex flex-col items-center">
             <div className="bg-white dark:bg-gov-card border-2 border-gov-coral-primary rounded-2xl p-4 w-72 shadow-md flex items-center gap-3 relative transition-all duration-200 hover:scale-[1.02]">
-              <div className="w-12 h-12 rounded-full overflow-hidden bg-gov-border border border-gov-coral-primary/30 flex-shrink-0">
-                <img src={minister.avatarUrl || 'https://images.unsplash.com/photo-1560250097-0b93528c311a?w=100'} className="w-full h-full object-cover" />
+              <div className="w-12 h-12 rounded-full overflow-hidden bg-gov-coral-light border border-gov-coral-primary/30 flex-shrink-0 flex items-center justify-center">
+                {minister.avatarUrl ? <img src={minister.avatarUrl} className="w-full h-full object-cover" /> : <span className="text-base font-extrabold text-gov-coral-primary">{minister.name.charAt(0)}</span>}
               </div>
               <div className="overflow-hidden">
                 <span className="text-[9px] font-bold bg-gov-coral-light text-gov-coral-primary px-2 py-0.5 rounded-full uppercase border border-gov-coral-primary/20">
-                  القيادة العليا
+                  {t('org.topLeadership')}
                 </span>
                 <h4 className="text-xs font-bold text-gov-text-primary mt-1.5 truncate">{minister.name}</h4>
                 <p className="text-[10px] text-gov-text-secondary truncate mt-0.5">{minister.position}</p>
@@ -70,8 +79,8 @@ export default function OrgChartPage() {
               <div key={supervisor.id} className="flex flex-col items-center">
                 {/* Supervisor Node Card */}
                 <div className="bg-white dark:bg-gov-card border-2 border-gov-purple-primary rounded-2xl p-4 w-72 shadow-md flex items-center gap-3 relative transition-all duration-200 hover:scale-[1.02]">
-                  <div className="w-12 h-12 rounded-full overflow-hidden bg-gov-border border border-gov-purple-primary/30 flex-shrink-0">
-                    <img src={supervisor.avatarUrl || 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=100'} className="w-full h-full object-cover" />
+                  <div className="w-12 h-12 rounded-full overflow-hidden bg-gov-purple-light border border-gov-purple-primary/30 flex-shrink-0 flex items-center justify-center">
+                    {supervisor.avatarUrl ? <img src={supervisor.avatarUrl} className="w-full h-full object-cover" /> : <span className="text-base font-extrabold text-gov-purple-primary">{supervisor.name.charAt(0)}</span>}
                   </div>
                   <div className="overflow-hidden">
                     <span className="text-[9px] font-bold bg-gov-purple-light text-gov-purple-primary px-2 py-0.5 rounded-full uppercase border border-gov-purple-primary/20">
@@ -106,8 +115,8 @@ export default function OrgChartPage() {
                 <div className="flex gap-4 mt-2">
                   {employees.map((emp) => (
                     <div key={emp.id} className="bg-white dark:bg-gov-card border border-gov-border rounded-xl p-3 w-40 shadow-sm flex flex-col items-center text-center transition-all duration-200 hover:scale-[1.03]">
-                      <div className="w-10 h-10 rounded-full overflow-hidden bg-gov-border border border-gov-green-primary/20">
-                        <img src={emp.avatarUrl || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=80'} className="w-full h-full object-cover" />
+                      <div className="w-10 h-10 rounded-full overflow-hidden bg-gov-green-light border border-gov-green-primary/20 flex items-center justify-center">
+                        {emp.avatarUrl ? <img src={emp.avatarUrl} className="w-full h-full object-cover" /> : <span className="text-sm font-extrabold text-gov-green-primary">{emp.name.charAt(0)}</span>}
                       </div>
                       <h4 className="text-[10px] font-bold text-gov-text-primary mt-2 truncate w-full">{emp.name}</h4>
                       <p className="text-[8px] text-gov-text-secondary truncate w-full mt-0.5">{emp.position}</p>

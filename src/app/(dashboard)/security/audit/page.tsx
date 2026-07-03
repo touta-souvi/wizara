@@ -3,11 +3,14 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
+import { useTranslation } from '@/lib/i18n';
 import { ShieldAlert, Search, Filter, Calendar, ShieldCheck, AlertCircle } from 'lucide-react';
 
 export default function AuditLogPage() {
   const router = useRouter();
-  const { currentRole, auditLogs } = useApp();
+  const { currentRole, auditLogs, language } = useApp();
+  const { t } = useTranslation();
+  const locale = language === 'ar' ? 'ar-SA' : 'fr-FR';
 
   // Guard: Minister only
   useEffect(() => {
@@ -42,9 +45,9 @@ export default function AuditLogPage() {
 
   const getStatusBadge = (status: string) => {
     if (status === 'Success' || status === 'SUCCESS') {
-      return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gov-green-light text-gov-green-primary">ناجح</span>;
+      return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gov-green-light text-gov-green-primary">{t('audit.success')}</span>;
     }
-    return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gov-coral-light text-gov-coral-primary animate-pulse">فشل ✗</span>;
+    return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gov-coral-light text-gov-coral-primary animate-pulse">{t('audit.failed')}</span>;
   };
 
   const getModuleColor = (mod: string) => {
@@ -64,27 +67,29 @@ export default function AuditLogPage() {
         <div>
           <h2 className="text-xl font-bold text-gov-text-primary flex items-center gap-2">
             <ShieldAlert size={22} className="text-gov-coral-primary" />
-            سجل التدقيق الأمني والعمليات
+            {t('audit.title')}
           </h2>
-          <p className="text-xs text-gov-text-secondary mt-1">سجل رقابي مشفر يرصد عمليات الدخول والخروج وتعديل الصلاحيات والمهام</p>
+          <p className="text-xs text-gov-text-secondary mt-1">{t('audit.subtitle')}</p>
         </div>
       </div>
 
-      {/* Security alert center */}
-      <div className="bg-gov-coral-light/20 border border-gov-coral-primary/20 rounded-3xl p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <AlertCircle className="text-gov-coral-primary mt-0.5 flex-shrink-0" size={20} />
-          <div>
-            <h4 className="text-xs font-bold text-gov-coral-primary">تنبيهات أمنية فورية (Security Alerts)</h4>
-            <p className="text-[10px] text-gov-text-secondary mt-0.5">
-              تم رصد محاولة تسجيل دخول واحدة غير مصرح بها خارج النطاق المحلي للوزارة خلال الـ 24 ساعة الماضية.
-            </p>
+      {/* Security alert center (réel : nombre de tentatives de connexion échouées) */}
+      {logsList.filter((l) => l.status === 'Failed').length > 0 && (
+        <div className="bg-gov-coral-light/20 border border-gov-coral-primary/20 rounded-3xl p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="text-gov-coral-primary mt-0.5 flex-shrink-0" size={20} />
+            <div>
+              <h4 className="text-xs font-bold text-gov-coral-primary">{t('audit.alertsTitle')}</h4>
+              <p className="text-[10px] text-gov-text-secondary mt-0.5">
+                {t('audit.alertPrefix')} {logsList.filter((l) => l.status === 'Failed').length} {t('audit.alertSuffix')}
+              </p>
+            </div>
           </div>
+          <span className="text-[10px] bg-gov-coral-primary text-white font-bold px-3 py-1.5 rounded-full">
+            {t('audit.alertActive')}
+          </span>
         </div>
-        <span className="text-[10px] bg-gov-coral-primary text-white font-bold px-3 py-1.5 rounded-full">
-          نشط وحذر أمني
-        </span>
-      </div>
+      )}
 
       {/* Filter and Search Bar */}
       <div className="bg-gov-card border border-gov-border rounded-2xl p-4 flex flex-col md:flex-row gap-4 items-center justify-between">
@@ -92,7 +97,7 @@ export default function AuditLogPage() {
           <Search size={18} className="text-gov-text-secondary" />
           <input
             type="text"
-            placeholder="البحث باسم المستخدم أو العملية الإدارية..."
+            placeholder={t('audit.searchPlaceholder')}
             value={userQuery}
             onChange={(e) => setUserQuery(e.target.value)}
             className="w-full text-xs text-gov-text-primary outline-none"
@@ -106,11 +111,11 @@ export default function AuditLogPage() {
             onChange={(e) => setModuleFilter(e.target.value)}
             className="text-xs font-semibold text-gov-text-primary outline-none w-full md:w-auto"
           >
-            <option value="ALL">كل الموديولات</option>
-            <option value="Security">نظام الحماية والأمن</option>
-            <option value="Tasks">إدارة المهام</option>
-            <option value="HR">الموارد البشرية HR</option>
-            <option value="Announcements">الإعلانات والتعميمات</option>
+            <option value="ALL">{t('audit.allModules')}</option>
+            <option value="Security">{t('audit.modSecurity')}</option>
+            <option value="Tasks">{t('audit.modTasks')}</option>
+            <option value="HR">{t('audit.modHR')}</option>
+            <option value="Announcements">{t('audit.modAnnouncements')}</option>
           </select>
         </div>
       </div>
@@ -121,35 +126,35 @@ export default function AuditLogPage() {
           <table className="w-full text-right border-collapse text-xs">
             <thead>
               <tr className="border-b border-gov-border text-gov-text-secondary font-bold">
-                <th className="pb-3">التوقيت والتاريخ</th>
-                <th className="pb-3">المستخدم</th>
-                <th className="pb-3">الدور الوظيفي</th>
-                <th className="pb-3">العملية الإدارية</th>
-                <th className="pb-3">الموديول</th>
-                <th className="pb-3">عنوان IP</th>
-                <th className="pb-3">الحالة الأمنية</th>
+                <th className="pb-3">{t('audit.colTime')}</th>
+                <th className="pb-3">{t('audit.colUser')}</th>
+                <th className="pb-3">{t('audit.colRole')}</th>
+                <th className="pb-3">{t('audit.colAction')}</th>
+                <th className="pb-3">{t('audit.colModule')}</th>
+                <th className="pb-3">{t('audit.colIp')}</th>
+                <th className="pb-3">{t('audit.colStatus')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gov-border">
               {loading ? (
                 <tr>
                   <td colSpan={7} className="text-center py-12 text-gov-text-secondary">
-                    جاري تحميل سجلات التدقيق الأمني...
+                    {t('audit.loading')}
                   </td>
                 </tr>
               ) : logsList.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="text-center py-12 text-gov-text-secondary">
-                    لا توجد سجلات عمليات مطابقة للبحث حالياً.
+                    {t('audit.noLogs')}
                   </td>
                 </tr>
               ) : (
                 logsList.map((log) => (
                   <tr key={log.id} className="hover:bg-white/40 dark:hover:bg-gov-card/30 transition-all">
                     <td className="py-3 text-gov-text-secondary font-medium">
-                      {new Date(log.timestamp).toLocaleString('ar-SA')}
+                      {new Date(log.timestamp).toLocaleString(locale)}
                     </td>
-                    <td className="py-3 text-gov-text-primary font-bold">{log.username || 'مستخدم مجهول'}</td>
+                    <td className="py-3 text-gov-text-primary font-bold">{log.username || t('audit.unknownUser')}</td>
                     <td className="py-3 text-gov-text-secondary font-semibold">{log.role || '—'}</td>
                     <td className="py-3 text-gov-text-primary font-bold">{log.action}</td>
                     <td className="py-3">

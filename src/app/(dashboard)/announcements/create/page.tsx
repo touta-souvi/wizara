@@ -3,12 +3,14 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
+import { useTranslation } from '@/lib/i18n';
 import { Megaphone, Send, ArrowLeft, Bookmark } from 'lucide-react';
 import Link from 'next/link';
 
 export default function CreateAnnouncementPage() {
   const router = useRouter();
-  const { currentUser, currentRole, refreshData } = useApp();
+  const { currentUser, currentRole, users, refreshData } = useApp();
+  const { t } = useTranslation();
 
   // Guard: Employees cannot access this page
   useEffect(() => {
@@ -16,6 +18,9 @@ export default function CreateAnnouncementPage() {
       router.push('/announcements');
     }
   }, [currentRole]);
+
+  // Départements réels (déduits des utilisateurs) — plus de départements codés en dur
+  const departments = Array.from(new Set(users.map((u) => u.departmentName).filter(Boolean))) as string[];
 
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
@@ -66,8 +71,8 @@ export default function CreateAnnouncementPage() {
             <ArrowLeft size={16} />
           </Link>
           <div>
-            <h2 className="text-lg font-bold text-gov-text-primary">إنشاء وتعميم منشور جديد</h2>
-            <p className="text-xs text-gov-text-secondary mt-0.5">صياغة ونشر القرارات الرسمية والتعليمات الداخلية لكافة القطاعات</p>
+            <h2 className="text-lg font-bold text-gov-text-primary">{t('annNew.title')}</h2>
+            <p className="text-xs text-gov-text-secondary mt-0.5">{t('annNew.subtitle')}</p>
           </div>
         </div>
       </div>
@@ -76,11 +81,11 @@ export default function CreateAnnouncementPage() {
       <div className="bg-gov-card border border-gov-border rounded-3xl p-6 shadow-sm max-w-3xl">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-bold text-gov-text-secondary">عنوان التعميم / المنشور</label>
+            <label className="text-xs font-bold text-gov-text-secondary">{t('annNew.fieldTitle')}</label>
             <input
               type="text"
               required
-              placeholder="اكتب عنوان التعميم الرئيسي بوضوح..."
+              placeholder={t('annNew.titlePlaceholder')}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               className="bg-white dark:bg-gov-card/30 border border-gov-border rounded-xl px-3 py-2.5 text-xs text-gov-text-primary outline-none focus:border-gov-purple-primary"
@@ -89,55 +94,56 @@ export default function CreateAnnouncementPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-gov-text-secondary">تصنيف التعميم</label>
+              <label className="text-xs font-bold text-gov-text-secondary">{t('annNew.fieldType')}</label>
               <select
                 value={type}
                 onChange={(e) => setType(e.target.value)}
                 className="bg-white dark:bg-gov-card/30 border border-gov-border rounded-xl px-3 py-2.5 text-xs text-gov-text-primary font-semibold outline-none"
               >
-                <option value="GENERAL_INFO">معلومات عامة</option>
-                <option value="OFFICIAL_DECISION">قرار رسمي</option>
-                <option value="URGENT_ALERT">تنبيه عاجل</option>
-                <option value="INSTITUTIONAL_NEWS">أخبار المؤسسة</option>
+                <option value="GENERAL_INFO">{t('annType.GENERAL_INFO')}</option>
+                <option value="OFFICIAL_DECISION">{t('annType.OFFICIAL_DECISION')}</option>
+                <option value="URGENT_ALERT">{t('annType.URGENT_ALERT')}</option>
+                <option value="INSTITUTIONAL_NEWS">{t('annType.INSTITUTIONAL_NEWS')}</option>
               </select>
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-gov-text-secondary">الجمهور المستهدف</label>
+              <label className="text-xs font-bold text-gov-text-secondary">{t('annNew.fieldAudience')}</label>
               <select
                 value={targetAudience}
                 onChange={(e) => setTargetAudience(e.target.value)}
                 className="bg-white dark:bg-gov-card/30 border border-gov-border rounded-xl px-3 py-2.5 text-xs text-gov-text-primary font-semibold outline-none"
               >
-                <option value="ALL">جميع موظفي الوزارة</option>
-                <option value="SUPERVISORS">المشرفون ورؤساء الأقسام فقط</option>
-                <option value="DEPARTMENT">أعضاء قسم محدد</option>
+                <option value="ALL">{t('annNew.audAll')}</option>
+                <option value="SUPERVISORS">{t('annNew.audSupervisors')}</option>
+                <option value="DEPARTMENT">{t('annNew.audDept')}</option>
               </select>
             </div>
           </div>
 
           {targetAudience === 'DEPARTMENT' && (
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-gov-text-secondary">القسم المستهدف</label>
+              <label className="text-xs font-bold text-gov-text-secondary">{t('annNew.fieldDept')}</label>
               <select
                 required
                 value={departmentId}
                 onChange={(e) => setDepartmentId(e.target.value)}
                 className="bg-white dark:bg-gov-card/30 border border-gov-border rounded-xl px-3 py-2.5 text-xs text-gov-text-primary font-semibold outline-none"
               >
-                <option value="">اختر القسم المستهدف...</option>
-                <option value="IT_DEPT">إدارة تقنية المعلومات والخدمات الرقمية</option>
-                <option value="HR_DEPT">إدارة التطوير الإداري والموارد البشرية</option>
+                <option value="">{t('annNew.chooseDept')}</option>
+                {departments.map((d) => (
+                  <option key={d} value={d}>{d}</option>
+                ))}
               </select>
             </div>
           )}
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-bold text-gov-text-secondary">نص ومضمون المنشور</label>
+            <label className="text-xs font-bold text-gov-text-secondary">{t('annNew.fieldContent')}</label>
             <textarea
               rows={6}
               required
-              placeholder="اكتب مضمون التعميم بالتفصيل..."
+              placeholder={t('annNew.contentPlaceholder')}
               value={content}
               onChange={(e) => setContent(e.target.value)}
               className="bg-white dark:bg-gov-card/30 border border-gov-border rounded-xl px-3 py-2 text-xs text-gov-text-primary outline-none resize-none"
@@ -149,7 +155,7 @@ export default function CreateAnnouncementPage() {
               href="/announcements"
               className="bg-gov-bg border border-gov-border text-gov-text-primary text-xs font-bold px-4 py-2.5 rounded-xl hover:bg-gov-border/30 cursor-pointer"
             >
-              إلغاء
+              {t('annNew.cancel')}
             </Link>
             <button
               type="submit"
@@ -157,7 +163,7 @@ export default function CreateAnnouncementPage() {
               className="bg-gov-purple-primary text-white text-xs font-bold px-5 py-2.5 rounded-xl hover:opacity-95 disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
             >
               <Send size={14} />
-              <span>{isSubmitting ? 'جاري النشر...' : 'نشر وتعميم المنشور'}</span>
+              <span>{isSubmitting ? t('annNew.publishing') : t('annNew.publish')}</span>
             </button>
           </div>
         </form>

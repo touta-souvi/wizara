@@ -3,7 +3,7 @@ import './globals.css';
 import { AppProvider } from '@/context/AppContext';
 
 export const metadata: Metadata = {
-  title: 'نظام إدارة المهام والموارد البشرية الوزاري - وزارة التخطيط والتنمية البشرية',
+  title: 'نظام إدارة المهام والموارد البشرية الوزاري',
   description: 'منصة حكومية متكاملة لإدارة المهام وتتبع الحضور وتطوير الكفاءات البشرية',
 };
 

@@ -1,12 +1,15 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { logActivity } from '@/lib/audit';
+import { getSession } from '@/lib/session';
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const session = await getSession();
+    if (!session) return NextResponse.json({ error: 'غير مصرح' }, { status: 401 });
     const { id } = await params;
     const task = await prisma.task.findUnique({
       where: { id },
@@ -38,9 +41,11 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const session = await getSession();
+    if (!session) return NextResponse.json({ error: 'غير مصرح' }, { status: 401 });
     const { id } = await params;
     const body = await request.json();
-    const { status, progress, assignedId, requesterId } = body;
+    const { status, progress, assignedId } = body;
 
     const currentTask = await prisma.task.findUnique({ where: { id } });
     if (!currentTask) {
@@ -70,7 +75,7 @@ export async function PATCH(
     }
 
     await logActivity({
-      userId: requesterId,
+      userId: session.userId,
       action: actionDesc,
       module: 'Tasks',
       status: 'Success',
@@ -88,19 +93,21 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const session = await getSession();
+    if (!session) return NextResponse.json({ error: 'غير مصرح' }, { status: 401 });
     const { id } = await params;
     const body = await request.json();
-    const { content, userId } = body;
+    const { content } = body;
 
-    if (!content || !userId) {
-      return NextResponse.json({ error: 'Comment content and User ID are required' }, { status: 400 });
+    if (!content) {
+      return NextResponse.json({ error: 'Comment content is required' }, { status: 400 });
     }
 
     const comment = await prisma.comment.create({
       data: {
         content,
         taskId: id,
-        userId,
+        userId: session.userId,
       },
       include: {
         user: true,
@@ -109,7 +116,7 @@ export async function POST(
 
     // Audit log
     await logActivity({
-      userId,
+      userId: session.userId,
       action: `ADD_COMMENT on task ${id}`,
       module: 'Tasks',
       status: 'Success',

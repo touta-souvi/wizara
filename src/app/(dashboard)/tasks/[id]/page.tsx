@@ -3,8 +3,9 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
-import { 
-  ArrowLeft, 
+import { useTranslation } from '@/lib/i18n';
+import {
+  ArrowLeft,
   Calendar, 
   User, 
   MessageSquare, 
@@ -38,7 +39,9 @@ interface TaskDetail {
 export default function TaskDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const { currentUser, currentRole, refreshData } = useApp();
+  const { currentUser, currentRole, language, refreshData } = useApp();
+  const { t } = useTranslation();
+  const locale = language === 'ar' ? 'ar-SA' : 'fr-FR';
   
   const [task, setTask] = useState<TaskDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -119,7 +122,7 @@ export default function TaskDetailPage() {
       if (res.ok) {
         await fetchTaskDetails();
         await refreshData();
-        alert('تم تحديث حالة المهمة بنجاح!');
+        alert(t('taskd.updateSuccess'));
       }
     } catch (e) {
       console.error(e);
@@ -131,7 +134,7 @@ export default function TaskDetailPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64 text-xs text-gov-text-secondary">
-        جاري تحميل تفاصيل المهمة...
+        {t('taskd.loading')}
       </div>
     );
   }
@@ -139,28 +142,10 @@ export default function TaskDetailPage() {
   if (!task) {
     return (
       <div className="text-center py-12 text-xs text-gov-text-secondary">
-        لم يتم العثور على المهمة المطلوبة.
+        {t('taskd.notFound')}
       </div>
     );
   }
-
-  const getStatusLabel = (status: string) => {
-    switch (status) {
-      case 'COMPLETED': return 'مكتملة';
-      case 'DELAYED': return 'متأخرة';
-      case 'IN_PROGRESS': return 'قيد التنفيذ';
-      default: return 'لم تبدأ';
-    }
-  };
-
-  const getPriorityLabel = (priority: string) => {
-    switch (priority) {
-      case 'URGENT': return 'عاجل جداً';
-      case 'HIGH': return 'أولوية مرتفعة';
-      case 'LOW': return 'أولوية منخفضة';
-      default: return 'أولوية عادية';
-    }
-  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -173,12 +158,12 @@ export default function TaskDetailPage() {
           </Link>
           <div>
             <h2 className="text-lg font-bold text-gov-text-primary">{task.title}</h2>
-            <p className="text-xs text-gov-text-secondary mt-0.5">تفاصيل التكليف ومسار التقدم الزمني للمهمة</p>
+            <p className="text-xs text-gov-text-secondary mt-0.5">{t('taskd.subtitle')}</p>
           </div>
         </div>
 
         <span className={`text-xs px-3 py-1 rounded-full font-bold bg-gov-purple-light text-gov-purple-primary border border-gov-purple-primary/10`}>
-          رمز المهمة: #{task.id.slice(0, 8)}
+          {t('taskd.taskCode')} #{task.id.slice(0, 8)}
         </span>
       </div>
 
@@ -189,56 +174,37 @@ export default function TaskDetailPage() {
           
           {/* Main Description */}
           <div className="bg-gov-card border border-gov-border rounded-3xl p-6 shadow-sm flex flex-col gap-4">
-            <h3 className="font-bold text-sm text-gov-text-primary">مضمون التكليف والأهداف</h3>
+            <h3 className="font-bold text-sm text-gov-text-primary">{t('taskd.contentTitle')}</h3>
             <p className="text-xs text-gov-text-primary leading-relaxed whitespace-pre-line bg-white dark:bg-gov-card/30 border border-gov-border p-4 rounded-2xl">
-              {task.description || 'لا يوجد وصف تفصيلي متوفر لهذه المهمة.'}
+              {task.description || t('taskd.noDesc')}
             </p>
 
-            {/* Attachments Section */}
-            <div className="flex flex-col gap-2 mt-2">
-              <h4 className="font-bold text-xs text-gov-text-secondary flex items-center gap-1.5">
-                <Paperclip size={14} />
-                الوثائق والمستندات المرفقة
-              </h4>
-              <div className="grid grid-cols-2 gap-3 mt-1">
-                <div className="p-3 bg-white dark:bg-gov-card/30 border border-gov-border rounded-2xl flex items-center justify-between text-xs text-gov-text-primary">
-                  <span className="font-semibold truncate">دليل_الأنظمة_والسياسات.pdf</span>
-                  <span className="text-[10px] text-gov-text-secondary">4.2 MB</span>
-                </div>
-                <div className="p-3 bg-white dark:bg-gov-card/30 border border-gov-border rounded-2xl flex items-center justify-between text-xs text-gov-text-primary">
-                  <span className="font-semibold truncate">المواصفات_الفنية_للخوادم.xlsx</span>
-                  <span className="text-[10px] text-gov-text-secondary">1.8 MB</span>
-                </div>
-              </div>
-            </div>
           </div>
 
           {/* Comments Section */}
           <div className="bg-gov-card border border-gov-border rounded-3xl p-6 shadow-sm flex flex-col gap-4">
             <h3 className="font-bold text-sm text-gov-text-primary flex items-center gap-2">
               <MessageSquare size={16} className="text-gov-purple-primary" />
-              التعليقات والتحديثات اليومية ({task.comments.length})
+              {t('taskd.commentsTitle')} ({task.comments.length})
             </h3>
 
             {/* Comments List */}
             <div className="flex flex-col gap-4">
               {task.comments.length === 0 ? (
                 <div className="text-center py-8 text-xs text-gov-text-secondary">
-                  لا توجد تعليقات بعد. اكتب أول تحديث للمهمة بالأسفل!
+                  {t('taskd.noComments')}
                 </div>
               ) : (
                 task.comments.map((comment) => (
                   <div key={comment.id} className="p-4 bg-white dark:bg-gov-card/30 border border-gov-border rounded-2xl flex gap-3">
-                    <img
-                      src={comment.user.avatarUrl || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=80'}
-                      alt={comment.user.name}
-                      className="w-8 h-8 rounded-full object-cover mt-0.5 flex-shrink-0"
-                    />
+                    <span className="w-8 h-8 rounded-full bg-gov-purple-light text-gov-purple-primary text-xs font-extrabold flex items-center justify-center mt-0.5 flex-shrink-0">
+                      {comment.user.name.charAt(0)}
+                    </span>
                     <div className="flex-1">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-gov-text-primary">{comment.user.name}</span>
                         <span className="text-[9px] text-gov-text-secondary">
-                          {new Date(comment.createdAt).toLocaleString('ar-SA')}
+                          {new Date(comment.createdAt).toLocaleString(locale)}
                         </span>
                       </div>
                       <p className="text-[11px] text-gov-text-secondary mt-0.5">{comment.user.position}</p>
@@ -256,7 +222,7 @@ export default function TaskDetailPage() {
               <input
                 type="text"
                 required
-                placeholder="اكتب تعليقاً أو استفساراً أو سجل تحديثاً للمهمة..."
+                placeholder={t('taskd.commentPlaceholder')}
                 value={newComment}
                 onChange={(e) => setNewComment(e.target.value)}
                 className="flex-1 bg-white dark:bg-gov-card/30 border border-gov-border rounded-xl px-3 py-2 text-xs text-gov-text-primary outline-none focus:border-gov-purple-primary"
@@ -277,26 +243,26 @@ export default function TaskDetailPage() {
           
           {/* Action: Update progress (only for Assigned Employee or Supervisors) */}
           <div className="bg-gov-card border border-gov-border rounded-3xl p-6 shadow-sm flex flex-col gap-4">
-            <h3 className="font-bold text-sm text-gov-text-primary">لوحة تحديث حالة الإنجاز</h3>
+            <h3 className="font-bold text-sm text-gov-text-primary">{t('taskd.updatePanel')}</h3>
             
             <div className="flex flex-col gap-4 bg-white dark:bg-gov-card/30 border border-gov-border p-4 rounded-2xl">
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-gov-text-secondary">الحالة الحالية</label>
+                <label className="text-xs font-bold text-gov-text-secondary">{t('taskd.currentStatus')}</label>
                 <select
                   value={editStatus}
                   onChange={(e) => setEditStatus(e.target.value)}
                   className="bg-gov-bg border border-gov-border rounded-xl px-3 py-2 text-xs text-gov-text-primary font-semibold outline-none"
                 >
-                  <option value="NOT_STARTED">لم تبدأ</option>
-                  <option value="IN_PROGRESS">قيد التنفيذ</option>
-                  <option value="COMPLETED">مكتملة</option>
-                  <option value="DELAYED">متأخرة</option>
+                  <option value="NOT_STARTED">{t('status.NOT_STARTED')}</option>
+                  <option value="IN_PROGRESS">{t('status.IN_PROGRESS')}</option>
+                  <option value="COMPLETED">{t('status.COMPLETED')}</option>
+                  <option value="DELAYED">{t('status.DELAYED')}</option>
                 </select>
               </div>
 
               <div className="flex flex-col gap-1.5">
                 <div className="flex justify-between items-center text-xs font-bold text-gov-text-secondary">
-                  <span>نسبة التقدم</span>
+                  <span>{t('taskd.progressPct')}</span>
                   <span className="text-gov-purple-primary font-bold">% {editProgress}</span>
                 </div>
                 <input
@@ -315,60 +281,60 @@ export default function TaskDetailPage() {
                 disabled={savingProgress}
                 className="w-full bg-gov-purple-primary hover:opacity-95 text-white text-xs font-bold py-2.5 rounded-xl cursor-pointer"
               >
-                {savingProgress ? 'جاري الحفظ...' : 'حفظ التحديثات'}
+                {savingProgress ? t('taskd.saving') : t('taskd.saveUpdates')}
               </button>
             </div>
           </div>
 
           {/* Meta Details Widget */}
           <div className="bg-gov-card border border-gov-border rounded-3xl p-6 shadow-sm flex flex-col gap-4">
-            <h3 className="font-bold text-sm text-gov-text-primary">معلومات التكليف الأساسية</h3>
+            <h3 className="font-bold text-sm text-gov-text-primary">{t('taskd.metaTitle')}</h3>
             
             <div className="flex flex-col gap-3.5 divide-y divide-gov-border">
               
               <div className="flex justify-between items-center text-xs py-1">
                 <span className="font-semibold text-gov-text-secondary flex items-center gap-1.5">
                   <User size={14} />
-                  الموظف المكلف
+                  {t('taskd.assignedEmployee')}
                 </span>
-                <span className="font-bold text-gov-text-primary">{task.assignedTo?.name || 'غير مسند'}</span>
+                <span className="font-bold text-gov-text-primary">{task.assignedTo?.name || t('taskd.notAssigned')}</span>
               </div>
 
               <div className="flex justify-between items-center text-xs pt-3">
                 <span className="font-semibold text-gov-text-secondary flex items-center gap-1.5">
                   <User size={14} />
-                  المشرف المتابع
+                  {t('taskd.supervisorFollow')}
                 </span>
-                <span className="font-bold text-gov-text-primary">{task.supervisor?.name || 'الوزارة'}</span>
+                <span className="font-bold text-gov-text-primary">{task.supervisor?.name || t('taskd.ministry')}</span>
               </div>
 
               <div className="flex justify-between items-center text-xs pt-3">
                 <span className="font-semibold text-gov-text-secondary flex items-center gap-1.5">
                   <Calendar size={14} />
-                  تاريخ البدء
+                  {t('taskd.startDate')}
                 </span>
                 <span className="font-bold text-gov-text-primary">
-                  {new Date(task.startDate).toLocaleDateString('ar-SA')}
+                  {new Date(task.startDate).toLocaleDateString(locale)}
                 </span>
               </div>
 
               <div className="flex justify-between items-center text-xs pt-3">
                 <span className="font-semibold text-gov-text-secondary flex items-center gap-1.5">
                   <Calendar size={14} />
-                  الموعد النهائي
+                  {t('taskd.deadline')}
                 </span>
                 <span className="font-bold text-gov-coral-primary">
-                  {new Date(task.dueDate).toLocaleDateString('ar-SA')}
+                  {new Date(task.dueDate).toLocaleDateString(locale)}
                 </span>
               </div>
 
               <div className="flex justify-between items-center text-xs pt-3">
                 <span className="font-semibold text-gov-text-secondary flex items-center gap-1.5">
                   <Clock size={14} />
-                  الأولوية
+                  {t('taskd.priorityLabel')}
                 </span>
                 <span className="font-bold text-gov-text-primary bg-gov-purple-light/50 px-2 py-0.5 rounded-full">
-                  {getPriorityLabel(task.priority)}
+                  {t('priority.' + task.priority)}
                 </span>
               </div>
             </div>

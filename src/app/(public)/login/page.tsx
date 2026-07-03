@@ -3,11 +3,13 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
-import { Shield, Key, User, AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
+import { Shield, Key, User, AlertCircle, Eye, EyeOff, Loader2, Globe } from 'lucide-react';
 import Link from 'next/link';
 
 export default function LoginPage() {
-  const { login, users } = useApp();
+  const { login, language, toggleLanguage } = useApp();
+  const { t } = useTranslation();
   const router = useRouter();
 
   const [username, setUsername] = useState('');
@@ -26,28 +28,13 @@ export default function LoginPage() {
       if (success) {
         router.push('/dashboard');
       } else {
-        setError('اسم المستخدم أو كلمة المرور غير صحيحة. يرجى المحاولة مرة أخرى.');
+        setError(t('login.error'));
       }
     } catch (err) {
       console.error(err);
-      setError('حدث خطأ أثناء الاتصال بالخادم. يرجى المحاولة لاحقاً.');
+      setError(t('login.connError'));
     } finally {
       setLoading(false);
-    }
-  };
-
-  // Helper to quickly fill-in credentials for demo convenience
-  const quickFill = (userType: 'MINISTER' | 'SUPERVISOR' | 'EMPLOYEE') => {
-    setError(null);
-    if (userType === 'MINISTER') {
-      setUsername('minister');
-      setPassword('123456');
-    } else if (userType === 'SUPERVISOR') {
-      setUsername('supervisor_a');
-      setPassword('123456');
-    } else if (userType === 'EMPLOYEE') {
-      setUsername('employee_1');
-      setPassword('123456');
     }
   };
 
@@ -58,14 +45,22 @@ export default function LoginPage() {
       <div className="absolute bottom-0 left-0 w-96 h-96 bg-gov-green-primary/5 rounded-full blur-3xl -z-10"></div>
 
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center flex flex-col gap-4">
-        {/* Header/Back Link */}
-        <div className="self-start mb-2">
+        {/* Header/Back Link + Language Switcher */}
+        <div className="w-full flex items-center justify-between mb-2">
           <Link
             href="/"
             className="text-xs font-bold text-gov-purple-primary hover:underline flex items-center gap-1"
           >
-            <span>← العودة للصفحة الرئيسية</span>
+            <span>← {t('login.back')}</span>
           </Link>
+          <button
+            type="button"
+            onClick={toggleLanguage}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer bg-white dark:bg-gov-card border border-gov-border hover:bg-gov-border/30 text-gov-text-primary transition-all"
+          >
+            <Globe size={14} className="text-gov-purple-primary" />
+            <span>{language === 'ar' ? 'Français' : 'العربية'}</span>
+          </button>
         </div>
 
         {/* Brand Logo */}
@@ -74,8 +69,8 @@ export default function LoginPage() {
         </div>
 
         <div>
-          <h2 className="text-2xl font-black text-gov-text-primary">وزارة التخطيط والتنمية البشرية</h2>
-          <p className="mt-1.5 text-xs text-gov-text-secondary font-medium">نظام إدارة المهام والموارد البشرية - بوابة الدخول الموحدة</p>
+          <h2 className="text-2xl font-black text-gov-text-primary">{t('ministry.full')}</h2>
+          <p className="mt-1.5 text-xs text-gov-text-secondary font-medium">{t('login.subtitle')}</p>
         </div>
       </div>
 
@@ -93,7 +88,7 @@ export default function LoginPage() {
             {/* Username Input */}
             <div className="flex flex-col gap-2">
               <label htmlFor="username" className="text-xs font-bold text-gov-text-primary">
-                اسم المستخدم
+                {t('login.username')}
               </label>
               <div className="relative rounded-2xl">
                 <div className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none text-gov-text-secondary">
@@ -104,7 +99,7 @@ export default function LoginPage() {
                   name="username"
                   type="text"
                   required
-                  placeholder="أدخل اسم المستخدم (مثال: minister)"
+                  placeholder={t('login.usernamePlaceholder')}
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   className="block w-full pr-11 pl-4 py-3.5 border border-gov-border rounded-2xl bg-gov-bg text-gov-text-primary text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-gov-purple-primary/40 focus:border-gov-purple-primary transition-all placeholder:text-gov-text-secondary/50"
@@ -116,7 +111,7 @@ export default function LoginPage() {
             <div className="flex flex-col gap-2">
               <div className="flex justify-between items-center">
                 <label htmlFor="password" className="text-xs font-bold text-gov-text-primary">
-                  كلمة المرور
+                  {t('login.password')}
                 </label>
               </div>
               <div className="relative rounded-2xl">
@@ -128,7 +123,7 @@ export default function LoginPage() {
                   name="password"
                   type={showPassword ? 'text' : 'password'}
                   required
-                  placeholder="أدخل كلمة المرور"
+                  placeholder={t('login.passwordPlaceholder')}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="block w-full pr-11 pl-12 py-3.5 border border-gov-border rounded-2xl bg-gov-bg text-gov-text-primary text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-gov-purple-primary/40 focus:border-gov-purple-primary transition-all placeholder:text-gov-text-secondary/50"
@@ -152,52 +147,20 @@ export default function LoginPage() {
               {loading ? (
                 <>
                   <Loader2 size={16} className="animate-spin" />
-                  <span>جاري التحقق من البيانات...</span>
+                  <span>{t('login.loading')}</span>
                 </>
               ) : (
-                <span>الدخول للنظام</span>
+                <span>{t('login.submit')}</span>
               )}
             </button>
           </form>
 
-          {/* Quick Login Section for demo */}
-          <div className="mt-4 pt-6 border-t border-gov-border flex flex-col gap-4">
-            <h4 className="text-[11px] font-bold text-gov-text-secondary text-center">
-              بوابة الدخول السريع لأغراض التقييم والمعاينة
-            </h4>
-            
-            <div className="grid grid-cols-3 gap-2.5">
-              <button
-                type="button"
-                onClick={() => quickFill('MINISTER')}
-                className="p-3 bg-gov-purple-light dark:bg-gov-purple-light/20 hover:opacity-90 rounded-2xl text-center border border-gov-purple-primary/10 transition-all cursor-pointer"
-              >
-                <div className="text-[10px] font-extrabold text-gov-purple-primary">حساب الوزير</div>
-                <div className="text-[8px] text-gov-text-secondary mt-0.5">كامل الصلاحيات</div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => quickFill('SUPERVISOR')}
-                className="p-3 bg-gov-green-light dark:bg-gov-green-light/20 hover:opacity-90 rounded-2xl text-center border border-gov-green-primary/10 transition-all cursor-pointer"
-              >
-                <div className="text-[10px] font-extrabold text-gov-green-primary">حساب المشرف</div>
-                <div className="text-[8px] text-gov-text-secondary mt-0.5">إدارة فريق العمل</div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => quickFill('EMPLOYEE')}
-                className="p-3 bg-gov-amber-light dark:bg-gov-amber-light/20 hover:opacity-90 rounded-2xl text-center border border-gov-amber-primary/10 transition-all cursor-pointer"
-              >
-                <div className="text-[10px] font-extrabold text-gov-amber-primary">حساب الموظف</div>
-                <div className="text-[8px] text-gov-text-secondary mt-0.5">المهام والحضور</div>
-              </button>
-            </div>
-            
-            <p className="text-[10px] text-gov-text-secondary text-center italic">
-              * كلمة المرور الموحدة للحسابات التجريبية هي: <strong className="font-bold text-gov-text-primary">123456</strong>
-            </p>
+          {/* Lien vers l'inscription */}
+          <div className="mt-2 pt-6 border-t border-gov-border text-center">
+            <span className="text-[11px] text-gov-text-secondary">{t('login.noAccount')} </span>
+            <Link href="/register" className="text-[11px] font-bold text-gov-purple-primary hover:underline">
+              {t('login.registerLink')}
+            </Link>
           </div>
 
         </div>

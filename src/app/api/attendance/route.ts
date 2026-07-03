@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { logActivity } from '@/lib/audit';
+import { getSession } from '@/lib/session';
 
 // Helper to format date in YYYY-MM-DD
 function getLocalDateString() {
@@ -10,15 +11,13 @@ function getLocalDateString() {
   return adjustedDate.toISOString().split('T')[0];
 }
 
-export async function GET(request: Request) {
+export async function GET() {
   try {
-    const { searchParams } = new URL(request.url);
-    const role = searchParams.get('role');
-    const userId = searchParams.get('userId');
-
-    if (!role || !userId) {
-      return NextResponse.json({ error: 'Role and User ID are required parameters' }, { status: 400 });
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ error: 'غير مصرح' }, { status: 401 });
     }
+    const { userId, role } = session;
 
     let records;
 
@@ -52,11 +51,17 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ error: 'غير مصرح' }, { status: 401 });
+    }
     const body = await request.json();
-    const { employeeId, type } = body; // type is 'CHECK_IN' or 'CHECK_OUT'
+    const { type } = body; // type is 'CHECK_IN' or 'CHECK_OUT'
+    // L'employé qui pointe = l'utilisateur du jeton
+    const employeeId = session.userId;
 
-    if (!employeeId || !type) {
-      return NextResponse.json({ error: 'Missing employeeId or type' }, { status: 400 });
+    if (!type) {
+      return NextResponse.json({ error: 'Missing type' }, { status: 400 });
     }
 
     const todayStr = getLocalDateString();
